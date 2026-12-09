@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>축제기간 주차구역 운영 지원</title>
+<style>
+/* VOICE: 공무원 업무 도구지만 상황판처럼 한눈에 — 큰 숫자, 짧은 문장
+   IDEA: 축제 운영 3단계(준비·현장·결과)를 색으로 나눈 현장 상황판
+   PICTURE: 메인 대형 카드 3장, 현장 화면은 시연용 지도 + 우선순위
+   COLOUR and TYPE: 네이비 사이드바, 주황·파랑·초록 단계색, 상태색은 아이콘·문구와 함께 / 한글 고딕 800
+   LAYOUT: 고정 사이드바 + 1440×900 기준 무스크롤 메인, 개별 기록은 우측 패널 */
+:root{color-scheme:light;--navy:#0D1838;--bg:#F1F3F8;--ink:#0E1630;--mut:#596379;--line:#E3E7EF;--or:#FF9A1F;--bl:#1F5BFF;--gr:#0C9467;--red:#E0343A;--amb:#F2A20C;--ok:#12A46E;--gray:#8A94A6;--sh:0 1px 2px rgba(14,22,48,.06),0 8px 24px rgba(14,22,48,.07)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{font:16px/1.5 "Pretendard","Pretendard Variable","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;background:var(--bg);color:var(--ink);overflow-x:clip;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+a{color:inherit;text-decoration:none}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #0E1630;outline-offset:2px}
+.ic{flex:none;display:block}
+[hidden]{display:none!important}
+h1,h2,h3,h4{letter-spacing:-.025em}
+
+/* sidebar */
+.side{position:fixed;inset:0 auto 0 0;width:248px;background:var(--navy);color:#C9D2EA;display:flex;flex-direction:column;padding:22px 14px;z-index:20}
+.brand{display:flex;gap:12px;align-items:center;padding:2px 8px 20px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:6px}
+.brand b{color:#fff;font-size:19px;font-weight:800;display:block;line-height:1.2}
+.brand span{font-size:12.5px;color:#9AA6C8}
+.grp{font-size:12.5px;color:#7F8BB0;padding:16px 12px 6px;margin:0;font-weight:700}
+.nav a{position:relative;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;font-weight:700;font-size:15.5px;min-height:46px;transition:background .15s,color .15s}
+.nav a:hover{background:rgba(255,255,255,.07);color:#fff}
+.nav a .ni{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.07)}
+.nav a.on{background:#fff;color:var(--navy)}
+.nav a.on .ni{background:var(--c);color:#fff}
+.bdg{margin-left:auto;background:var(--red);color:#fff;font-size:12px;border-radius:99px;padding:1px 8px;font-weight:800;line-height:18px}
+.bdg.n{background:rgba(255,255,255,.16)}
+.nav a.on .bdg.n{background:#E3E7EF;color:var(--ink)}
+.sfoot{margin-top:auto;font-size:12.5px;color:#9AA6C8;background:rgba(255,255,255,.05);border-radius:14px;padding:12px 14px;line-height:1.5}
+.sfoot b{color:#FFD86B}
+.side{transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+.main{transition:margin-left .28s cubic-bezier(.2,.8,.2,1)}
+body.sb-off .side{transform:translateX(-100%)}
+body.sb-off .main{margin-left:0}
+#sbBtn{background:#fff;border:1px solid var(--line)}
+#sbBtn:hover{background:#F1F4FA}
+
+/* top */
+.main{margin-left:248px;min-height:100vh}
+.top{height:64px;position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:12px;padding:0 32px;background:rgba(241,243,248,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.sid{font-size:12px;font-weight:800;background:var(--navy);color:#fff;border-radius:8px;padding:3px 8px}
+.tname{font-weight:800;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+.demo{display:inline-flex;gap:6px;align-items:center;background:#FFF3C4;color:#5E4300;border:1px solid #F0D06A;border-radius:99px;padding:5px 12px;font-size:13px;font-weight:800;white-space:nowrap}
+.dwrap{position:relative}
+.datebtn{display:flex;gap:8px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-height:44px;white-space:nowrap}
+.datebtn span{color:var(--mut);font-size:14px}
+.datebtn b{font-weight:800}
+.pop{position:absolute;right:0;top:54px;background:#fff;border-radius:18px;box-shadow:0 20px 50px rgba(14,22,48,.22);padding:18px;width:340px;z-index:30}
+.pop h4{margin:0 0 4px;font-size:17px}
+.pop p{margin:0 0 12px;font-size:14px;color:var(--mut)}
+.pre{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.pre button{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);background:#F7F8FB;border-radius:12px;padding:9px 12px;text-align:left;min-height:44px}
+.pre button b{font-weight:800}
+.pre button span{font-size:13px;color:var(--mut)}
+.pre button[aria-pressed=true]{background:#EAF0FF;border-color:var(--bl)}
+.pop label{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;font-size:14px}
+.pop input{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:16px}
+
+.view{padding:24px 32px 32px}
+.anim{animation:in .35s ease both}
+.quiet .anim{animation:none}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+
+/* shared */
+.h2{font-size:30px;font-weight:800;margin:0;line-height:1.15}
+.sub{color:var(--mut);margin:4px 0 0;font-size:15px}
+.vh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.card{background:#fff;border-radius:22px;box-shadow:var(--sh)}
+.pad{padding:20px 22px}
+.ch{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+.ch h2{font-size:19px;margin:0;font-weight:800}
+.note{font-size:12.5px;font-weight:700;color:#5E4300;background:#FFF3C4;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.rtag{font-size:12px;font-weight:800;color:#6B4A00;border:1.5px dashed #D9A93A;background:#FFF8E6;border-radius:99px;padding:2px 9px;white-space:nowrap}
+.rtag.sm{font-size:11.5px;padding:1px 7px}
+.muted{color:var(--mut);font-size:14px;margin:0}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:800;border-radius:99px;padding:4px 10px 4px 8px;white-space:nowrap}
+.b-urgent{background:#FDE5E5;color:#B0141B}
+.b-prog,.b-warn{background:#FFEFCF;color:#7E4E00}
+.b-ok{background:#DBF3E8;color:#08623F}
+.b-unknown,.b-unk{background:#E9ECF2;color:#4A5468}
+.b-prep{background:#FFE8CC;color:#844500}
+.b-ended{background:#E4E9F3;color:#3F4A64}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:var(--navy);color:#fff;border-radius:12px;padding:10px 16px;font-weight:800;min-height:44px;font-size:15px}
+.btn:hover{filter:brightness(1.12)}
+.btn.full{width:100%;margin-top:14px}
+.btn.wh{background:#fff;color:var(--bl)}
+.btn .rtag{background:#fff}
+.ib{width:44px;height:44px;border-radius:12px;border:0;background:#E7EAF1;display:grid;place-items:center;flex:none}
+.ib:hover{background:#DCE1EA}
+.backl{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--mut);margin-bottom:10px;min-height:32px}
+.backl:hover{color:var(--ink)}
+.banner{display:flex;gap:10px;align-items:flex-start;background:#FFF8E1;border:1px solid #F3DA8A;color:#5B4300;border-radius:16px;padding:12px 16px;font-size:14.5px;margin-bottom:16px}
+.banner.sm{font-size:13px;padding:8px 12px;margin:12px 0}
+.frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip,.cset button,.tog{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:8px 14px;font-weight:700;font-size:14px;min-height:40px;display:inline-flex;align-items:center;gap:6px}
+.cset{display:flex;flex-wrap:wrap;gap:6px}
+.chip[aria-pressed=true],.cset button[aria-pressed=true]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tog[aria-pressed=true]{background:#EAF0FF;border-color:var(--bl);color:#123AA8}
+.tog[aria-pressed=false]{color:#8A94A6;text-decoration:line-through}
+.sel{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1.5px solid var(--line);border-radius:99px;padding:0 6px 0 12px;min-height:40px}
+.sel select{border:0;background:transparent;font-weight:700;font-size:15px;padding:8px 4px;cursor:pointer}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.tiles.t3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tile{border-radius:22px;padding:18px 22px;box-shadow:var(--sh);background:#fff}
+.tile span{font-weight:700;font-size:15px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.tile strong{display:block;font-size:46px;font-weight:800;line-height:1.05;letter-spacing:-.03em;margin-top:6px}
+.tile strong small{font-size:17px;margin-left:4px;font-weight:700}
+.tile em{font-style:normal;font-size:14px;color:var(--mut)}
+.t-navy{background:var(--navy);color:#fff}.t-navy span,.t-navy em{color:#B9C3E0}
+.t-green{background:var(--gr);color:#fff}.t-green span,.t-green em{color:#D3F3E5}
+.tg strong{color:#0A7A50}.ta strong{color:#B26E00}.tgr strong{color:#5F6A80}.tr strong{color:#C81E25}
+.empty{text-align:center;color:var(--mut);padding:30px!important}
+.emptyhero{border-radius:28px;padding:56px 48px;background:linear-gradient(150deg,#2F6BFF,#0F3BD1);color:#fff;max-width:880px}
+.emptyhero.or{background:linear-gradient(150deg,#FFC23D,#FF9A1F);color:#2B1600}
+.emptyhero.gr{background:linear-gradient(150deg,#14A876,#077552)}
+.emptyhero h1{font-size:40px;margin:16px 0 8px;line-height:1.1}
+.emptyhero p{font-size:18px;margin:0 0 6px;opacity:.95}
+.emptyhero .erow{display:flex;gap:10px;margin:22px 0 14px;flex-wrap:wrap}
+.emptyhero .hint{font-size:14.5px;opacity:.85}
+.eic{width:72px;height:72px;border-radius:20px;background:rgba(255,255,255,.2);display:grid;place-items:center}
+
+/* home */
+.hello .eyebrow{font-size:15px;color:var(--mut);font-weight:700;margin:0 0 4px}
+.hello h1{font-size:clamp(30px,3.2vw,46px);line-height:1.1;margin:0 0 22px;font-weight:800;letter-spacing:-.035em}
+.cards3{display:grid;grid-template-columns:1fr 1.5fr 1fr;gap:20px;height:clamp(390px,calc(100vh - 330px),560px)}
+.big{position:relative;overflow:hidden;border-radius:30px;padding:28px;display:flex;flex-direction:column;box-shadow:var(--sh);transition:transform .22s,box-shadow .22s;isolation:isolate}
+.big:hover{transform:translateY(-5px);box-shadow:0 22px 44px rgba(14,22,48,.2)}
+.big:focus-visible{outline:4px solid #0E1630;outline-offset:4px}
+.big.prep{background:linear-gradient(160deg,#FFC94A 0%,#FF9A1F 100%);color:#2B1600}
+.big.field{background:radial-gradient(120% 90% at 85% 0%,#4C86FF 0%,#1F5BFF 45%,#0E35C4 100%);color:#fff}
+.big.res{background:linear-gradient(160deg,#17AC79 0%,#077552 100%);color:#fff}
+.lab{display:flex;align-items:center;gap:12px;font-weight:800;font-size:21px;flex-wrap:wrap}
+.lab .ico{width:50px;height:50px;border-radius:15px;background:rgba(255,255,255,.3);display:grid;place-items:center}
+.prep .lab .ico{background:rgba(255,255,255,.45)}
+.pill{font-size:13px;font-weight:800;background:rgba(255,255,255,.2);border-radius:99px;padding:4px 10px}
+.num{font-size:clamp(72px,7vw,108px);font-weight:800;line-height:.92;letter-spacing:-.05em;margin-top:auto}
+.evts{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.evts li{display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:12px 16px}
+.evts b{font-size:18px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.evts span{font-size:15px;font-weight:700;opacity:.9;white-space:nowrap}
+.evts .more{justify-content:center;background:none;border:0;padding:2px;font-size:15px;font-weight:700;opacity:.85}
+.num small{font-size:.26em;margin-left:8px;font-weight:800;letter-spacing:-.02em}
+.what{font-size:18px;font-weight:800;margin:10px 0 0}
+.dd{display:inline-block;background:#2B1600;color:#FFC94A;border-radius:10px;padding:0 10px;margin-left:4px}
+.meta{font-size:15px;opacity:.88;margin:4px 0 0;font-weight:600}
+.go{margin-top:22px;display:flex;justify-content:space-between;align-items:center;font-weight:800;border-top:1px solid rgba(255,255,255,.32);padding-top:16px;font-size:16px}
+.prep .go{border-color:rgba(43,22,0,.2)}
+.ghost{position:absolute;right:-34px;top:-30px;width:230px;height:230px;opacity:.14;z-index:-1}
+.focus{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.22);border-radius:18px;padding:12px 14px;margin-top:16px;display:flex;gap:12px;align-items:center}
+.focus .fi{width:42px;height:42px;border-radius:12px;background:#fff;color:var(--red);display:grid;place-items:center;flex:none}
+.focus small{display:block;font-size:13px;opacity:.85;font-weight:700}
+.focus b{display:block;font-size:18px;line-height:1.25}
+.focus span{font-size:14px;opacity:.9}
+.minis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:20px}
+.mini{background:#fff;border-radius:20px;padding:16px 18px;display:flex;align-items:center;gap:14px;box-shadow:var(--sh);transition:transform .18s}
+.mini:hover{transform:translateY(-3px)}
+.mini .mi{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;color:#fff;flex:none}
+.mini div{flex:1}
+.mini b{font-size:30px;font-weight:800;line-height:1;display:block}
+.mini span{font-size:14px;color:var(--mut);font-weight:700}
+.mini>.ic{color:#B3BBCC}
+
+/* prep */
+.pgrid{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+.pcard{background:#fff;border-radius:26px;padding:24px;box-shadow:var(--sh);display:flex;flex-direction:column;gap:6px;transition:transform .2s,box-shadow .2s}
+.pcard:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(14,22,48,.14)}
+.pcard.first{grid-row:span 2;background:linear-gradient(160deg,#FFC94A,#FF9A1F);color:#2B1600}
+.pc-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;color:#E07E00}
+.first .pc-top{color:#2B1600}
+.dday small{display:block;font-weight:800;font-size:14px}
+.dday b{font-size:64px;font-weight:800;line-height:1;letter-spacing:-.04em}
+.first .dday b{font-size:104px}
+.pcard h3{font-size:24px;margin:10px 0 0;font-weight:800}
+.first h3{font-size:32px}
+.pv{display:flex;gap:6px;align-items:center;margin:0;font-size:15px;color:var(--mut);font-weight:600}
+.first .pv{color:#5A3300}
+.pcard .chips{margin-top:12px}
+.pcard .chips span{display:inline-flex;align-items:center;gap:6px;background:#F3F5F9;border-radius:12px;padding:7px 11px;font-size:14px;font-weight:700}
+.first .chips span{background:rgba(255,255,255,.45)}
+.chips span.warnc{background:#FDE5E5;color:#B0141B}
+.chips b{font-weight:800}
+.go2{margin-top:auto;padding-top:16px;display:flex;justify-content:space-between;align-items:center;font-weight:800}
+.dhero{display:flex;gap:22px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.ddbig{background:linear-gradient(160deg,#FFC94A,#FF9A1F);color:#2B1600;border-radius:22px;padding:14px 22px;text-align:center;box-shadow:var(--sh)}
+.ddbig small{display:block;font-weight:800;font-size:13px}
+.ddbig b{font-size:44px;font-weight:800;line-height:1}
+.pd-grid{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}
+.colst{display:flex;flex-direction:column;gap:18px}
+.minimap{position:relative;height:220px;border-radius:16px;overflow:hidden;margin-bottom:12px}
+.minimap>svg{position:absolute;inset:0;width:100%;height:100%}
+.zl{list-style:none;margin:0;padding:0}
+.zr{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--line)}
+.zr b{display:block;font-size:16px}
+.zr span{font-size:14px;color:var(--mut)}
+.zi{width:44px;height:44px;border-radius:12px;background:#E9F1FF;color:var(--bl);display:grid;place-items:center}
+.zi.w{background:#FFEFCF;color:#B26E00}
+.zr-r{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.zr-r small{font-size:13px;color:var(--mut)}
+.ck{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.ckb{width:100%;display:flex;gap:12px;align-items:center;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:10px 12px;font-weight:700;min-height:48px}
+.ckb .box{width:26px;height:26px;border-radius:8px;border:2px solid #C3CADA;display:grid;place-items:center;flex:none;color:#fff}
+.ckb.on{background:#FFF6E6;border-color:#FFC56B}
+.ckb.on .box{background:#E07E00;border-color:#E07E00}
+.ckb.on .t{color:#7A5A2E;text-decoration:line-through}
+.review{border:2px dashed #E3BE69;background:#FFFCF4;box-shadow:none}
+.rv{border-top:1px dashed #EAD7A7;padding:12px 0}
+.rv h3{display:flex;gap:8px;align-items:center;margin:0 0 6px;font-size:16px}
+.rv p{margin:0;font-size:14.5px;color:var(--mut)}
+
+/* field */
+.fv{display:flex;flex-direction:column;gap:16px;height:calc(100vh - 124px);min-height:680px}
+.fhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;background:#fff;padding:6px;border-radius:16px;box-shadow:var(--sh);flex-wrap:wrap}
+.tab{padding:8px 14px;border-radius:12px;font-weight:800;font-size:15px;display:flex;gap:8px;align-items:center;min-height:44px;color:var(--mut)}
+.tab:hover{background:#F1F4FA}
+.tab[aria-selected=true]{background:var(--bl);color:#fff}
+.tab b{background:var(--red);color:#fff;border-radius:99px;font-size:12px;padding:0 8px;line-height:20px}
+.kpis{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:16px}
+.kpi{border:0;text-align:left;border-radius:22px;padding:14px 22px;display:flex;flex-direction:column;box-shadow:var(--sh);transition:transform .18s;background:#fff}
+.kpi:hover{transform:translateY(-3px)}
+.kpi span{font-weight:800;font-size:16px;display:flex;gap:8px;align-items:center}
+.kpi strong{font-size:54px;line-height:1;font-weight:800;letter-spacing:-.04em;margin-top:6px}
+.kpi strong small{font-size:18px;margin-left:4px;letter-spacing:0}
+.kpi em{font-style:normal;font-size:14px;margin-top:4px;font-weight:600;opacity:.85}
+.k-blue{background:var(--bl);color:#fff}
+.k-red strong{color:#C81E25}.k-red span .ic{color:var(--red)}
+.k-green strong{color:#0A7A50}.k-green span .ic{color:var(--ok)}
+.fgrid{flex:1;display:grid;grid-template-columns:1.4fr 1fr;gap:16px;min-height:0}
+.mapcard,.bigmap{position:relative;overflow:hidden;min-height:0}
+.mapcard>svg,.bigmap>svg{position:absolute;inset:0;width:100%;height:100%}
+.maptag{position:absolute;top:14px;left:14px;display:flex;gap:6px;align-items:center;background:rgba(13,24,56,.86);color:#fff;font-size:12.5px;font-weight:700;border-radius:99px;padding:5px 12px}
+.legend{position:absolute;left:14px;bottom:14px;right:14px;width:max-content;max-width:calc(100% - 28px);background:rgba(255,255,255,.95);border-radius:14px;padding:9px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;font-weight:700;box-shadow:var(--sh)}
+.legend i{display:inline-flex;align-items:center;gap:6px;font-style:normal;white-space:nowrap}
+.prio{display:flex;flex-direction:column;min-height:0;padding:18px 16px 8px}
+.crit{border:1.5px dashed #C9B06A;background:#FFF8E6;border-radius:99px;padding:4px 12px;font-size:13px;font-weight:800;color:#6B4A00;display:inline-flex;gap:6px;align-items:center;min-height:32px}
+.critbox{background:#FFF8E6;border-radius:12px;padding:10px 12px;font-size:13.5px;color:#5B4300;margin:-4px 0 10px}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 4px 10px}
+.ph h2{font-size:20px;margin:0;font-weight:800}
+.plist{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
+.prow{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 10px;border-radius:16px;width:100%;border:0;background:none;text-align:left}
+.prow:hover{background:#F2F5FC}
+.rank{font-size:26px;font-weight:800;color:#B6BFD3;text-align:center}
+.plist li:first-child .rank{color:var(--red)}
+.pname{font-weight:800;font-size:16.5px;line-height:1.3}
+.pmeta{font-size:14px;color:var(--mut);display:flex;gap:4px 12px;flex-wrap:wrap}
+.pmeta b{color:var(--ink)}
+.pmeta .tred b{color:#C81E25}
+
+/* map page */
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;height:calc(100vh - 290px);min-height:540px}
+.mside{overflow:auto}
+.mside h3{font-size:22px;margin:4px 0 2px;line-height:1.2}
+.mside h4{margin:18px 0 8px;font-size:15px}
+.kicker{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:800;color:var(--mut);margin:0}
+.mhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.sumL{list-style:none;margin:14px 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sumL button{width:100%;display:flex;justify-content:space-between;align-items:center;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:8px 12px;min-height:46px}
+.sumL button[aria-pressed=true]{border-color:var(--navy);background:#F1F4FA}
+.sumL b{font-size:22px;font-weight:800}
+.hint{display:flex;gap:6px;align-items:flex-start;font-size:13.5px;color:var(--mut);background:#F4F6FA;border-radius:12px;padding:10px 12px}
+.dl{fill:#7887A6;font-weight:800;text-anchor:middle}
+.vl,.zlb{font-weight:800;fill:#0E1630;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+.mk{cursor:pointer;outline:none}
+.mk:focus-visible rect,.mk:focus-visible circle{stroke:#0E1630}
+.pulse{transform-box:fill-box;transform-origin:center;animation:pulse 1.9s ease-out infinite}
+@keyframes pulse{from{transform:scale(.8);opacity:.5}to{transform:scale(2.3);opacity:0}}
+
+/* results & charts */
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:18px}
+.rcard{position:relative;background:#fff;border-radius:26px;padding:24px;box-shadow:var(--sh);transition:transform .2s,box-shadow .2s;display:flex;flex-direction:column}
+.rcard:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(14,22,48,.14)}
+.rcard.first{background:linear-gradient(160deg,#17AC79,#077552);color:#fff}
+.rp{margin:0;font-size:14px;font-weight:700;color:var(--mut)}
+.first .rp{color:#CFF2E2}
+.rcard h3{margin:4px 0 0;font-size:22px}
+.rnum{font-size:72px;font-weight:800;line-height:1;margin-top:18px;letter-spacing:-.04em}
+.rnum small{font-size:20px;margin-left:4px}
+.rl{margin:2px 0 14px;font-weight:700}
+.pbar{height:10px;border-radius:99px;background:#E6EAF1;overflow:hidden;display:flex}
+.first .pbar{background:rgba(255,255,255,.25)}
+.pbar i{background:var(--ok);border-radius:99px}
+.first .pbar i{background:#fff}
+.rfoot{display:flex;justify-content:space-between;gap:10px;margin-top:10px;font-size:14px;font-weight:700}
+.rfoot span{display:flex;gap:5px;align-items:center}
+.newt{position:absolute;top:18px;right:18px;background:var(--red);color:#fff;font-size:12px;font-weight:800;border-radius:99px;padding:3px 10px}
+.rep-grid{display:grid;grid-template-columns:1fr 1.4fr;gap:16px}
+.st-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.span2{grid-column:span 2}
+.chart{height:210px;display:flex}
+.chart.sm{height:180px}
+.cols{display:flex;gap:6px;width:100%;height:100%}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0}
+.col .ba{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.col i{position:relative;display:block;width:100%;max-width:40px;border-radius:6px 6px 2px 2px;min-height:0}
+.col em{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:13px;font-weight:800;padding-bottom:3px;white-space:nowrap}
+.col>span{font-size:12px;color:var(--mut);margin-top:6px;white-space:nowrap;font-weight:600}
+.hb{display:flex;flex-direction:column;gap:10px}
+.hr{display:grid;grid-template-columns:minmax(80px,40%) minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:14px}
+.hr span{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr .trk{height:14px;background:#EEF1F6;border-radius:99px;overflow:hidden}
+.hr .trk i{display:block;height:100%;border-radius:99px}
+.hr b{text-align:right;font-weight:800}
+.notes ol{margin:0;padding:0;list-style:none;counter-reset:n;display:flex;flex-direction:column;gap:10px}
+.notes li{counter-increment:n;display:grid;grid-template-columns:32px 1fr;gap:4px 10px;background:#F2FBF7;border-radius:14px;padding:12px}
+.notes li::before{content:counter(n);grid-row:span 2;width:30px;height:30px;border-radius:9px;background:var(--gr);color:#fff;display:grid;place-items:center;font-weight:800}
+.notes li b{font-size:15.5px}
+.notes li span{font-size:14px;color:var(--mut)}
+.stk{display:flex;gap:3px;height:34px;border-radius:10px;overflow:hidden;margin:6px 0 16px}
+.stk i{display:block;min-width:0}
+.stl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.stl li{display:grid;grid-template-columns:26px 1fr auto 46px;gap:8px;align-items:center;font-weight:700;font-size:15px}
+.stl .dot{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;color:#fff}
+.stl b{font-size:18px;font-weight:800;text-align:right}
+.stl em{font-style:normal;color:var(--mut);font-size:14px;text-align:right}
+
+/* equipment table */
+.tblc{overflow:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;font-size:13.5px;color:var(--mut);font-weight:800;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+.tbl td{padding:12px 16px;border-bottom:1px solid #EEF1F6;white-space:nowrap}
+.tbl tbody tr{cursor:pointer}
+.tbl tbody tr:hover{background:#F4F7FD}
+
+/* drawer */
+.scrim{position:fixed;inset:0;background:rgba(13,24,56,.38);opacity:0;pointer-events:none;transition:opacity .22s;z-index:40}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(540px,100vw);background:#fff;z-index:41;transform:translateX(102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;box-shadow:-24px 0 60px rgba(13,24,56,.22)}
+.drawer.on{transform:none}
+.dh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.dh h2{font-size:19px;margin:0;flex:1;font-weight:800}
+.db{overflow:auto;padding:20px 22px 28px;flex:1}
+.db h4{margin:22px 0 10px;font-size:16px;display:flex;align-items:center;gap:8px}
+.db h4 small{color:var(--mut);font-weight:700}
+.zhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.zhead h3{margin:0;font-size:24px;line-height:1.2}
+.zhead p{margin:4px 0 0;color:var(--mut);font-size:14.5px}
+.tri{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:16px}
+.tri div{background:#F3F5FA;border-radius:16px;padding:12px 14px}
+.tri b{display:block;font-size:34px;font-weight:800;line-height:1.05}
+.tri span{font-size:13.5px;font-weight:700;color:var(--mut)}
+.tri .tr b{color:#C81E25}.tri .tg b{color:#0A7A50}
+.tri.sm b{font-size:26px}
+.eqs{display:flex;flex-direction:column;gap:6px}
+.eqb{width:100%;display:flex;gap:10px;align-items:center;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:9px 12px;text-align:left;min-height:48px;margin-bottom:6px}
+.eqb:hover{background:#F6F8FC}
+.eqb span{flex:1}
+.eqb b{display:block;font-size:14.5px}
+.eqb small{color:var(--mut);font-size:13px}
+.recs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.rrow{width:100%;display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;border:1.5px solid var(--line);background:#fff;border-radius:14px;padding:10px 12px;text-align:left}
+.rrow:hover{background:#F6F8FC;border-color:#C9D3E8}
+.rt{font-weight:800;font-size:17px}
+.rrow b{display:block;font-size:14.5px}
+.rrow small{color:var(--mut);font-size:13px}
+.warnbox{display:flex;gap:10px;align-items:flex-start;background:#EEF3FF;color:#1A3A8F;border-radius:14px;padding:11px 14px;font-size:14px;margin-bottom:14px}
+.shot{margin:0;border-radius:16px;overflow:hidden;background:#3A4152}
+.shot svg{display:block;width:100%;height:auto}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.mgrid>div{background:#F4F6FA;border-radius:14px;padding:10px 14px;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.mgrid span{font-size:13px;color:var(--mut);font-weight:700}
+.mgrid b{font-size:16px;line-height:1.3}
+.mgrid small{font-size:13px;color:var(--mut)}
+.cbar{width:100%;height:6px;background:#DDE3EE;border-radius:99px;overflow:hidden;margin-top:4px}
+.cbar i{display:block;height:100%;background:var(--bl)}
+.sect{margin-top:20px;border-top:1px solid var(--line);padding-top:4px}
+.sh{display:flex;align-items:center;gap:8px}
+.sh h4{margin:16px 0 10px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.seg button{display:flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--line);background:#fff;border-radius:12px;min-height:48px;font-weight:800}
+.seg .sg-unc[aria-pressed=true]{background:#FDE5E5;border-color:var(--red);color:#B0141B}
+.seg .sg-prog[aria-pressed=true]{background:#FFEFCF;border-color:var(--amb);color:#7E4E00}
+.seg .sg-done[aria-pressed=true]{background:#DBF3E8;border-color:var(--ok);color:#08623F}
+.resch{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.resch>span{font-size:13.5px;font-weight:800;color:var(--mut);margin-right:4px}
+textarea{width:100%;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;font-size:16px;resize:vertical}
+.mrow{display:flex;justify-content:flex-end;margin-top:8px}
+.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid #DCE2EE}
+.tl li{position:relative;padding:4px 0 10px 12px;font-size:14.5px}
+.tl li::before{content:"";position:absolute;left:-21px;top:9px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--bl)}
+.tl time{font-weight:800;margin-right:8px}
+.hist{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.hc{border-radius:12px;padding:8px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:700}
+.h-ok{background:#DBF3E8;color:#08623F}.h-warn{background:#FFEFCF;color:#7E4E00}.h-unk{background:#E9ECF2;color:#4A5468}
+
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:var(--navy);color:#fff;border-radius:14px;padding:12px 18px;font-weight:700;font-size:15px;opacity:0;pointer-events:none;transition:all .25s;z-index:60;box-shadow:0 12px 30px rgba(13,24,56,.3);max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.tip{position:fixed;z-index:70;background:#0E1630;color:#fff;font-size:13px;font-weight:700;border-radius:8px;padding:5px 9px;pointer-events:none;white-space:nowrap}
+
+@media(prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
+@media(max-width:1180px){.side{width:84px;padding:18px 10px}.brand div,.grp,.sfoot,.nav a .t{display:none}.brand{justify-content:center;padding:2px 0 16px}.nav a{justify-content:center;padding:8px}.nav a .bdg{position:absolute;top:2px;right:4px}.main{margin-left:84px}.grp+a{margin-top:10px}}
+@media(max-width:960px){.cards3,.kpis,.fgrid,.mapwrap,.pd-grid,.rep-grid,.st-grid,.minis,.pgrid{grid-template-columns:minmax(0,1fr)}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.cards3{height:auto}.big{min-height:320px}.fv{height:auto}.mapcard{height:440px}.bigmap{height:480px}.mapwrap{height:auto}.span2{grid-column:auto}.pcard.first{grid-row:auto}.demo{display:none}.top{padding:0 16px}.view{padding:18px 16px 28px}.datebtn span{display:none}.tiles.t3{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<aside class="side" aria-label="주 메뉴">
+  <div class="brand">
+    <svg class="logo" width="42" height="42" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#fff" fill-opacity=".08"/><rect x="8" y="19" width="6.5" height="13" rx="3.2" fill="#FFB02E"/><rect x="16.8" y="8" width="6.5" height="24" rx="3.2" fill="#3D7BFF"/><rect x="25.5" y="14" width="6.5" height="18" rx="3.2" fill="#18B27D"/></svg>
+    <div><b>빅브레인</b><span>축제기간 주차구역 운영 지원</span></div>
+  </div>
+  <nav class="nav" id="nav"></nav>
+  <div class="sfoot"><b>시연용 프로토타입</b><br>모든 수치·지도·이미지는 더미데이터이며 실제 운영 정보가 아닙니다.</div>
+</aside>
+
+<div class="main">
+  <header class="top">
+    <button class="ib" id="sbBtn" data-act="sb" aria-label="메뉴 접기" aria-expanded="true" title="메뉴 접기/펼치기"></button>
+    <button class="ib" id="backBtn" data-act="back" aria-label="이전 화면으로" hidden></button>
+    <span class="sid" id="sid">ADM-01</span><span class="tname" id="tname">메인 대시보드</span>
+    <span class="sp"></span>
+    <span class="demo" id="demoTag">시연용 데이터 · 실시간 아님</span>
+    <div class="dwrap">
+      <button class="datebtn" data-act="datepop" aria-expanded="false" aria-controls="pop" id="dateBtn"><span>시연 기준일</span><b id="dateLbl"></b></button>
+      <div class="pop" id="pop" hidden></div>
+    </div>
+  </header>
+  <main class="view" id="view"></main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="상세 정보" aria-hidden="true"></aside>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+{
+/* ---------- 기본 유틸 ---------- */
+const Y=2026,NOW='14:30',NOWM=14*60+30,DOW='일월화수목금토';
+const day=(m,d)=>new Date(Y,m-1,d);
+const pad2=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+const md=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
+const mdS=d=>`${d.getMonth()+1}.${d.getDate()}`;
+const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const diff=(a,b)=>Math.round((b-a)/864e5);
+const hm=m=>`${pad2(Math.floor(m/60))}:${pad2(m%60)}`;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+function rng(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return()=>{h+=0x6D2B79F5;let t=h;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function pick(w,r){const s=w.reduce((a,b)=>a+b,0);let x=r()*s;for(let i=0;i<w.length;i++){x-=w[i];if(x<=0)return i}return w.length-1}
+
+/* ---------- 아이콘 ---------- */
+const I={
+home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+clip:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 13l2 2 4-4"/>',
+radar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
+map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+result:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9.5 17v-3M12.5 17v-6M15.5 17v-2"/>',
+device:'<path d="M3 7h11l3 3v4l-3 3H3z"/><path d="M17 10.5l4-2v7l-4-2"/><circle cx="8.5" cy="12" r="2"/>',
+stats:'<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+back:'<path d="M15 18l-6-6 6-6"/>',
+arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+x:'<path d="M6 6l12 12M18 6L6 18"/>',
+check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+alert:'<path d="M12 3.5l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.3"/>',
+clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+help:'<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.4c-.6.3-1 .8-1 1.5v.4M12 16.8v.3"/>',
+flag:'<path d="M5 21V4h11l-2 4 2 4H5"/>',
+pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+park:'<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M10 16.5V7.5h3a2.6 2.6 0 0 1 0 5.2h-3"/>',
+info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.3"/>',
+dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+memo:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6 6 0 0 1 3.5 5.8"/>',
+layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
+side:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/><path d="M15 10l-2 2 2 2"/>'
+};
+const ic=(n,s=20)=>`<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const ghost=n=>`<svg class="ghost" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+
+/* ---------- 시연용 더미데이터 ---------- */
+const DN=['광산구','서구','북구','동구','남구'];
+const F=[
+{id:'f1',name:'추억의 충장 거리축제',short:'충장 거리축제',dist:'동구',venue:'충장로·금남로 일대',s:day(10,8),e:day(10,12),x:700,y:380,k:1.25,zones:[['충장로 공영주차장',6,2,-60,-40],['금남로 지하상가 주차장',8,2,-95,32],['동구청 민원주차장',4,1,72,-58],['예술의거리 노상주차구역',3,1,58,50]]},
+{id:'f2',name:'광산 송정 야시장 축제',short:'송정 야시장',dist:'광산구',venue:'송정역시장 일대',s:day(10,9),e:day(10,11),x:230,y:330,k:1,zones:[['송정역 환승주차장',10,3,-70,-30],['송정시장 공영주차장',5,2,45,-60],['광산구청 주차장',4,1,60,48]]},
+{id:'f3',name:'김치 문화축제',short:'김치 문화축제',dist:'남구',venue:'김치타운·대촌 일대',s:day(10,22),e:day(10,25),x:450,y:590,k:1.1,zones:[['김치타운 주차장',8,2,-60,-30],['대촌동 임시주차장',4,0,70,-40],['남구 문화센터 주차장',5,1,20,55]]},
+{id:'f4',name:'빛고을 국화축제',short:'빛고을 국화축제',dist:'북구',venue:'중외공원 일대',s:day(10,30),e:day(11,8),x:640,y:200,k:1.05,zones:[['중외공원 제1주차장',8,2,-70,-30],['중외공원 제2주차장',6,0,-40,55],['시립미술관 주차장',5,2,62,-48],['비엔날레 전시관 주차장',6,1,78,40]]},
+{id:'f5',name:'양림 골목축제',short:'양림 골목축제',dist:'남구',venue:'양림동 역사문화마을',s:day(9,26),e:day(9,28),x:650,y:530,k:.85,zones:[['양림동 공영주차장',4,1,-60,-30],['사직공원 주차장',5,2,55,-50],['양림교회 인근 노상구역',2,1,40,52]]},
+{id:'f6',name:'풍암호수 음악축제',short:'풍암호수 음악축제',dist:'서구',venue:'풍암호수공원',s:day(9,19),e:day(9,20),x:430,y:430,k:.95,zones:[['풍암호수 동측 주차장',6,2,62,-20],['풍암호수 서측 주차장',5,1,-65,-10],['풍암생활체육공원 주차장',4,1,0,58]]},
+{id:'f7',name:'무등산 단풍축제',short:'무등산 단풍축제',dist:'동구',venue:'증심사 입구 일대',s:day(11,13),e:day(11,15),x:830,y:440,k:.8,zones:[['증심사 입구 주차장',6,1,-45,30],['원효사 주차장',4,0,25,-50],['탐방지원센터 주차장',3,0,-15,55]]},
+{id:'f8',name:'상무 시민의 날 축제',short:'상무 시민의 날',dist:'서구',venue:'상무시민공원',s:day(10,3),e:day(10,4),x:470,y:315,k:1.15,zones:[['상무시민공원 주차장',8,2,-62,-28],['김대중컨벤션센터 주차장',10,3,60,-40],['서구청 주차장',4,1,40,45]]}
+];
+const FB={},ZB={},EB={},EQ=[];
+F.forEach(f=>{f.zones=f.zones.map((t,i)=>{const z={id:`${f.id}z${i+1}`,name:t[0],sp:t[1],dev:t[2],x:f.x+t[3],y:f.y+t[4],f};ZB[z.id]=z;
+  for(let j=0;j<z.dev;j++){const r=rng(z.id+'e'+j);const e={id:`CAM-${f.id.slice(1)}${i+1}${j+1}`,type:j===1?'차량 감지 센서':'AI 카메라',z,f,x:z.x+(j-(z.dev-1)/2)*8,y:z.y+14,inst:`2025.${3+Math.floor(r()*8)}.${1+Math.floor(r()*27)}`};if(e.type!=='AI 카메라')e.id=e.id.replace('CAM','SNS');EQ.push(e);EB[e.id]=e}
+  return z});FB[f.id]=f});
+const eqOf=z=>EQ.filter(e=>e.z===z);
+
+const state={date:day(10,9),ck:{},rev:{},ff:null,msel:null,pz:null,
+  mf:{fest:'all',dist:'all',status:'all',layers:{venue:true,zone:true,dev:true}},
+  ef:{s:'all',dist:'all'},sf:{period:'season',dist:'all',fest:'all'}};
+
+const festStatus=f=>state.date<f.s?'up':state.date>f.e?'end':'on';
+const FSL={up:'예정',on:'진행 중',end:'종료'};
+const ongoing=()=>F.filter(f=>festStatus(f)==='on').sort((a,b)=>a.s-b.s);
+const upcoming=()=>F.filter(f=>festStatus(f)==='up'&&diff(state.date,f.s)<=45).sort((a,b)=>a.s-b.s);
+const ended=()=>F.filter(f=>festStatus(f)==='end').sort((a,b)=>b.e-a.e);
+
+const ST={urgent:['긴급 확인','alert','#E0343A'],prog:['확인 중','clock','#F2A20C'],ok:['정상','check','#12A46E'],unknown:['데이터 미확인','help','#8A94A6'],prep:['사전 준비','clip','#FF9A1F'],ended:['운영 종료','flag','#6B7A99'],warn:['확인 필요','alert','#F2A20C'],unk:['상태 미확인','help','#8A94A6']};
+const RS={unc:['미확인','alert','urgent'],prog:['확인 중','clock','prog'],done:['확인 완료','check','ok']};
+const TYPES=['표지 미확인 차량 주차 의심','주차 방해 의심 (물건 적치)','구역선 침범·진입 방해 의심'];
+const RESULTS=['정상 이용 확인','계도 안내 (검토용)','오탐 판정'];
+const badge=k=>`<span class="badge b-${k}">${ic(ST[k][1],14)}${ST[k][0]}</span>`;
+const rbadge=s=>`<span class="badge b-${RS[s][2]}">${ic(RS[s][1],14)}${RS[s][0]}</span>`;
+
+const dCache={};
+function dayData(f,d){const key=f.id+ymd(d);if(dCache[key])return dCache[key];const r=rng(key);
+  const we=[0,6].includes(d.getDay())?1.35:1;const total=Math.round((14+r()*16)*f.k*we);
+  const prof=[1,1.4,2,2.6,3.2,3,2.4,2.2,2.8,3.4,3,2,1.2,.6];const hours=Array(14).fill(0);const zc={};f.zones.forEach(z=>zc[z.id]=0);
+  const zw=f.zones.map(z=>z.dev?z.sp*(.6+r()):0);
+  for(let i=0;i<total;i++){hours[pick(prof,r)]++;zc[f.zones[pick(zw,r)].id]++}
+  const unc=Math.round(total*(.03+r()*.07));return dCache[key]={total,hours,zc,unc,done:total-unc}}
+
+const rCache={},RIDX={};
+function records(f){const d=state.date,key=f.id+ymd(d);if(rCache[key])return rCache[key];
+  const dd=dayData(f,d),r=rng(key+'r'),n=Math.max(5,Math.round(dd.total*.55)),zw=f.zones.map(z=>z.dev?z.sp*(.6+r()):0),list=[];
+  for(let i=0;i<n;i++){const t=9*60+Math.floor(r()*(NOWM-9*60)),age=NOWM-t,z=f.zones[pick(zw,r)],v=r();let st;
+    if(age>120)st=v<.84?'done':v<.9?'prog':'unc';else if(age>45)st=v<.45?'done':v<.7?'prog':'unc';else st=v<.62?'unc':'prog';
+    const rec={id:`${f.id}-${ymd(d).slice(5).replace('-','')}-${i}`,f:f.id,z:z.id,t,type:pick([6,2,2],r),conf:62+Math.floor(r()*36),st,res:null,car:Math.floor(r()*5),pos:r(),logs:[{t:hm(t),m:'AI 위반 의심 탐지 (시연)'}]};
+    if(st!=='unc')rec.logs.push({t:hm(Math.min(NOWM,t+5+Math.floor(r()*12))),m:'현장 확인 시작'});
+    if(st==='done'){rec.res=pick([3,5,2],r);rec.logs.push({t:hm(Math.min(NOWM,t+22+Math.floor(r()*30))),m:'확인 완료 · '+RESULTS[rec.res]})}
+    list.push(rec);RIDX[rec.id]=rec}
+  list.sort((a,b)=>b.t-a.t);list.forEach((x,i)=>x.no=list.length-i);return rCache[key]=list}
+
+const eCache={};
+function eqSt(e){const k=e.id+ymd(state.date);if(eCache[k])return eCache[k];const r=rng(k),v=r();const s=v<.8?'ok':v<.91?'warn':'unk';
+  const last=s==='ok'?'오늘 '+hm(NOWM-1-Math.floor(r()*9)):s==='warn'?'오늘 '+hm(NOWM-70-Math.floor(r()*160))+' (지연)':'수신 기록 없음';
+  const hist=Array.from({length:6},(_,i)=>s==='ok'?(r()<.92?'ok':'warn'):s==='warn'?(i<3?'ok':r()<.6?'warn':'unk'):(i<1&&r()<.5?'warn':'unk'));
+  return eCache[k]={s,last,hist}}
+
+function zoneStats(f){const rs=records(f);return f.zones.map(z=>{const m=rs.filter(r=>r.z===z.id);const c=k=>m.filter(r=>r.st===k).length;
+  const unc=c('unc'),prog=c('prog'),done=c('done'),last=m.length?Math.max(...m.map(r=>r.t)):null;const eqs=eqOf(z).map(eqSt);
+  const st=unc?'urgent':prog?'prog':(!z.dev||eqs.every(e=>e.s==='unk'))?'unknown':'ok';
+  return{z,f,tot:m.length,unc,prog,done,last,st,score:unc*3+prog+(last!=null&&NOWM-last<=30?2:0)}})}
+function zoneState(z){const fs=festStatus(z.f);return fs==='on'?zoneStats(z.f).find(x=>x.z===z).st:fs==='up'?'prep':'ended'}
+function zoneNeed(z){if(!z.dev)return'장비 미설치';return eqOf(z).some(e=>eqSt(e).s!=='ok')?'장비 확인 필요':null}
+const pastCnt=z=>2+Math.floor(rng(z.id+'p')()*14);
+const CK=['관리 대상 주차구역 확정','기존 장비 작동 사전 점검','미설치 구역 장비 설치 요청','안내 표지·노면 표시 정비','유관부서(교통·경찰) 협조 요청','현장 확인 동선 확정'];
+function getCk(f){if(!state.ck[f.id]){const dd=Math.max(0,diff(state.date,f.s)),p=Math.max(.15,Math.min(.85,1-dd/40));state.ck[f.id]=CK.map((_,i)=>rng(f.id+'c'+i)()<p)}return state.ck[f.id]}
+const readiness=f=>{const c=getCk(f);return c.filter(Boolean).length/c.length};
+
+/* ---------- 차트 조각 ---------- */
+function cols(data,color,all){const max=Math.max(1,...data.map(d=>d.v));let pk=0;data.forEach((d,i)=>{if(d.v>data[pk].v)pk=i});
+  return `<div class="cols">${data.map((d,i)=>`<div class="col" data-tip="${esc(d.tip||d.l+' · '+d.v+'건')}"><div class="ba"><i style="height:${d.v?Math.max(2,d.v/max*100):0}%;background:${i===pk?color:color+'9E'}">${(all||i===pk)&&d.v?`<em>${d.v}</em>`:''}</i></div><span>${esc(d.l)}</span></div>`).join('')}</div>`}
+function hbars(data,color){const max=Math.max(1,...data.map(d=>d.v));if(!data.length)return'<p class="muted">표시할 데이터가 없어요</p>';
+  return `<div class="hb">${data.map(d=>`<div class="hr" data-tip="${esc(d.l)} · ${d.v}건"><span>${esc(d.l)}</span><div class="trk"><i style="width:${d.v/max*100}%;background:${color}"></i></div><b>${d.v}</b></div>`).join('')}</div>`}
+function stack(parts){const t=parts.reduce((a,p)=>a+p.v,0)||1;
+  return `<div class="stk">${parts.map(p=>`<i style="flex:${p.v} 1 0;background:${p.c}" data-tip="${p.l} · ${p.v}건"></i>`).join('')}</div><ul class="stl">${parts.map(p=>`<li><span class="dot" style="background:${p.c}">${ic(p.i,13)}</span>${p.l}<b>${p.v}건</b><em>${Math.round(p.v/t*100)}%</em></li>`).join('')}</ul>`}
+function ring(p,c,sz){const r=sz/2-7,C=2*Math.PI*r;return `<svg width="${sz}" height="${sz}" viewBox="0 0 ${sz} ${sz}" role="img" aria-label="준비율 ${Math.round(p*100)}%"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="currentColor" stroke-opacity=".18" stroke-width="9"/><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 ${sz/2} ${sz/2})"/><text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" font-size="${sz*.24}" font-weight="800" fill="currentColor">${Math.round(p*100)}%</text></svg>`}
+const tile=(l,v,u,cls,sub)=>`<div class="tile ${cls}"><span>${l}</span><strong>${v}<small>${u}</small></strong>${sub?`<em>${sub}</em>`:''}</div>`;
+const chipset=(k,opts,cur)=>`<div class="cset" role="group">${opts.map(([v,t])=>`<button data-act="set" data-k="${k}" data-v="${v}" aria-pressed="${cur===v}">${t}</button>`).join('')}</div>`;
+const sel=(k,icn,opts,cur)=>`<label class="sel">${ic(icn,16)}<select data-bind="${k}">${opts.map(([v,t])=>`<option value="${v}" ${cur===v?'selected':''}>${t}</option>`).join('')}</select></label>`;
+const distOpts=[['all','전체 지역'],...DN.map(n=>[n,n])];
+
+/* ---------- 시연용 지도 ---------- */
+const DISTS={광산구:'40,140 330,90 380,260 360,450 300,600 70,560 20,330',북구:'330,90 520,60 760,50 940,170 900,360 690,300 560,270 380,260',서구:'380,260 560,270 600,450 450,480 360,450',동구:'560,270 690,300 900,360 820,520 600,450',남구:'360,450 450,480 600,450 820,520 700,640 420,660 300,600'};
+const DLAB={광산구:[170,250],북구:[760,140],서구:[520,400],동구:[640,330],남구:[580,620]};
+const DFILL={광산구:'#E3EBF8',북구:'#E8EEF9',서구:'#DFE8F6',동구:'#E5ECFA',남구:'#E1E9F7'};
+const RIV=['M150,20 C190,140 110,240 150,360 S110,560 230,700','M880,600 C780,540 720,470 650,440 S540,380 470,300 S380,220 330,170'];
+const ROADS=['M40,250 C300,228 600,250 960,300','M480,40 C470,250 520,450 560,700','M200,480 C400,525 650,525 900,455','M330,90 C420,330 300,520 380,690'];
+const VC={on:'#1F5BFF',up:'#FF9A1F',end:'#0C9467'};
+const SYM={urgent:'!',prog:'…',ok:'✓',unknown:'?'},SYMC={urgent:'#B0141B',prog:'#7E4E00',ok:'#08623F',unknown:'#4A5468'};
+function mattr(m,k,id){if(m==='map')return `data-msel="${k}:${id}" tabindex="0" role="button"`;if(m==='field'&&k==='zone')return `data-zone="${id}" tabindex="0" role="button"`;if(m==='field'&&k==='dev')return `data-dev="${id}" tabindex="0" role="button"`;return''}
+function mapSvg(o){const [vx,vy,vw,vh]=o.vb,s=vw/800*(o.focus?1.15:({map:.72,field:1.3,mini:2.1}[o.mode]||1)),L=o.layers||{venue:1,zone:1,dev:1},m=o.mode,zf=o.zf||(()=>true),sl=o.sel||'';
+  let g=`<svg viewBox="${vx} ${vy} ${vw} ${vh}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="시연용 관리 지도"><rect x="-1000" y="-1000" width="3000" height="3000" fill="#D3DFEF"/>`;
+  g+=Object.keys(DISTS).map(n=>`<polygon points="${DISTS[n]}" fill="${DFILL[n]}" stroke="#fff" stroke-width="${4*s}" stroke-linejoin="round"/>`).join('');
+  g+=`<g fill="none" stroke-linecap="round"><path d="${RIV[0]}" stroke="#A7CBEE" stroke-width="${16*s}"/><path d="${RIV[1]}" stroke="#A7CBEE" stroke-width="${8*s}"/><g stroke="#fff" stroke-width="${7*s}" opacity=".85">${ROADS.map(p=>`<path d="${p}"/>`).join('')}</g></g>`;
+  if(m==='map'&&!o.focus)g+=Object.keys(DLAB).map(n=>`<text x="${DLAB[n][0]}" y="${DLAB[n][1]}" class="dl" font-size="${22*s}">${n}</text>`).join('');
+  o.fests.forEach(f=>{const zs=f.zones.filter(zf),fs=festStatus(f);
+    if(L.dev)zs.forEach(z=>eqOf(z).forEach(e=>{const st=eqSt(e).s,c=ST[st][2];g+=`<g class="mk" transform="translate(${e.x} ${e.y}) scale(${s})" ${mattr(m,'dev',e.id)} data-tip="${e.id} · ${e.type} · ${ST[st][0]}" aria-label="${e.id} ${ST[st][0]}">${sl==='dev:'+e.id?'<circle r="13" fill="none" stroke="#0E1630" stroke-width="2.5" stroke-dasharray="4 3"/>':''}<circle r="7" fill="#0E1630" stroke="${c}" stroke-width="3.5"/></g>`}));
+    if(L.zone)zs.forEach(z=>{const k=zoneState(z),c=ST[k][2],dk=k==='prog'||k==='prep';
+      g+=`<g class="mk" transform="translate(${z.x} ${z.y}) scale(${s})" ${mattr(m,'zone',z.id)} data-tip="${esc(z.name)} · ${ST[k][0]}" aria-label="${esc(z.name)} ${ST[k][0]}">${k==='urgent'?'<circle class="pulse" r="16" fill="#E0343A"/>':''}${sl==='zone:'+z.id?'<circle r="24" fill="none" stroke="#0E1630" stroke-width="3" stroke-dasharray="5 4"/>':''}<rect x="-14" y="-14" width="28" height="28" rx="8" fill="${c}" stroke="#fff" stroke-width="3"/><text y="5.5" text-anchor="middle" font-size="16" font-weight="800" fill="${dk?'#2B1600':'#fff'}">P</text>${SYM[k]?`<circle cx="14" cy="-14" r="8" fill="#fff" stroke="${c}" stroke-width="2"/><text x="14" y="-10" text-anchor="middle" font-size="11" font-weight="900" fill="${SYMC[k]}">${SYM[k]}</text>`:''}${m!=='map'||o.focus?`<text x="24" y="5" class="zlb" font-size="13">${esc(z.name)}</text>`:''}</g>`});
+    if(L.venue&&(zs.length||m!=='map'))g+=`<g class="mk" transform="translate(${f.x} ${f.y}) scale(${s})" ${m==='map'?`data-msel="venue:${f.id}" tabindex="0" role="button"`:''} data-tip="${esc(f.name)} · ${FSL[fs]}" aria-label="행사장 ${esc(f.name)}">${sl==='venue:'+f.id?'<circle r="27" fill="none" stroke="#0E1630" stroke-width="3" stroke-dasharray="5 4"/>':''}<circle r="19" fill="${VC[fs]}" stroke="#fff" stroke-width="3.5"/><path d="M-5 9V-9h11l-2.5 4 2.5 4H-5" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><text y="37" text-anchor="middle" class="vl" font-size="14">${m==='map'?esc(f.short):'행사장'}</text></g>`});
+  return g+'</svg>'}
+const legZone=k=>`<svg width="18" height="18" viewBox="-15 -15 30 30" aria-hidden="true"><rect x="-13" y="-13" width="26" height="26" rx="7" fill="${ST[k][2]}"/><text y="5" text-anchor="middle" font-size="15" font-weight="800" fill="${k==='prog'||k==='prep'?'#2B1600':'#fff'}">P</text></svg>`;
+function legend(keys){return `<div class="legend">${keys.map(k=>`<i>${legZone(k)}${ST[k][0]}${SYM[k]?` (${SYM[k]})`:''}</i>`).join('')}<i><svg width="18" height="18" viewBox="-12 -12 24 24" aria-hidden="true"><circle r="10" fill="#1F5BFF"/></svg>행사장</i><i><svg width="14" height="14" viewBox="-8 -8 16 16" aria-hidden="true"><circle r="5" fill="#0E1630" stroke="#12A46E" stroke-width="3"/></svg>관리 장비</i></div>`}
+const focusVB=(f,w)=>[f.x-w/2,f.y-w*.36,w,w*.72];
+
+/* ---------- 탐지 이미지 (시연용 일러스트) ---------- */
+function shot(r,dev){const cars=['#E9ECF2','#2A2F3B','#C0392B','#2F5FB8','#D8D2BE'];let obj,bx;
+  if(r.type===1){obj=`<rect x="150" y="122" width="58" height="48" rx="6" fill="#B9874B"/><path d="M150 138h58" stroke="#8E6431" stroke-width="3"/><rect x="214" y="140" width="46" height="40" rx="6" fill="#C99A5B"/><path d="M252 92l17 54h-34z" fill="#FF7A1A"/><path d="M244 118h16" stroke="#fff" stroke-width="5"/>`;bx=[138,84,140,106]}
+  else{const x=r.type===2?226:112+Math.round(r.pos*44);obj=`<g transform="translate(${x} 52)"><rect width="150" height="160" rx="34" fill="${cars[r.car]}" stroke="#1B1F29" stroke-width="3"/><rect x="18" y="30" width="114" height="34" rx="12" fill="#1E2533" opacity=".85"/><rect x="22" y="104" width="106" height="26" rx="10" fill="#1E2533" opacity=".7"/><rect x="10" y="-2" width="26" height="10" rx="4" fill="#FFE9A8"/><rect x="114" y="-2" width="26" height="10" rx="4" fill="#FFE9A8"/></g>`;bx=[x-10,40,170,184]}
+  return `<figure class="shot"><svg viewBox="0 0 480 270" role="img" aria-label="시연용 탐지 이미지 일러스트"><rect width="480" height="270" fill="#3A4152"/><path d="M0 18h480" stroke="#4B5368" stroke-width="2"/><polygon points="96,18 300,18 322,248 74,248" fill="#2457C5" fill-opacity=".55"/><path d="M96 18 74 248M300 18l22 230" stroke="#fff" stroke-width="5"/><g transform="translate(198 150)" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".9"><circle cx="-2" cy="-44" r="8" fill="#fff" stroke="none"/><path d="M-4-28v30h26l10 26"/><path d="M-4-14h22"/><path d="M-16-6a26 26 0 1 0 34 32"/></g>${obj}<rect x="${bx[0]}" y="${bx[1]}" width="${bx[2]}" height="${bx[3]}" fill="none" stroke="#FFD43B" stroke-width="3" stroke-dasharray="9 6" rx="4"/><rect x="${bx[0]}" y="${bx[1]-26}" width="132" height="24" rx="5" fill="#FFD43B"/><text x="${bx[0]+8}" y="${bx[1]-9}" font-size="14" font-weight="800" fill="#2B1F00">위반 의심 ${r.conf}%</text><rect y="248" width="480" height="22" fill="#000" fill-opacity=".5"/><text x="10" y="263" font-size="12" fill="#fff">${dev?dev.id:'장비 정보 없음'} · 오늘 ${hm(r.t)}</text><text x="470" y="263" font-size="12" fill="#FFD43B" text-anchor="end">시연용 이미지 · 실제 촬영 아님</text></svg></figure>`}
+
+/* ---------- 화면: ADM-01 메인 ---------- */
+const mini=(h,i,c,v,l)=>`<a class="mini" href="${h}"><span class="mi" style="background:${c}">${ic(i,22)}</span><div><b>${v}</b><span>${l}</span></div>${ic('arrow',18)}</a>`;
+function vHome(){const d=state.date,on=ongoing(),up=upcoming(),en=ended();let unc=0,prog=0,done=0,top=null;
+  on.forEach(f=>zoneStats(f).forEach(z=>{unc+=z.unc;prog+=z.prog;done+=z.done;if(z.unc&&(!top||z.score>top.score))top=z}));
+  const nx=up[0],needZ=up.reduce((a,f)=>a+f.zones.filter(zoneNeed).length,0),eqs=EQ.map(eqSt),warn=eqs.filter(x=>x.s==='warn').length,unk=eqs.filter(x=>x.s==='unk').length,unrev=en.filter(f=>!state.rev[f.id]).length,last=en[0];
+  return `<section class="anim"><div class="hello"><p class="eyebrow">${d.getFullYear()}년 ${md(d)} ${DOW[d.getDay()]}요일 · 시연 기준 시각 ${NOW}</p><h1>${md(d)}, 오늘 어디를 챙겨야 할까요?</h1></div>
+  <div class="cards3">
+   <a class="big prep" href="#prep">${ghost('clip')}<div class="lab"><span class="ico">${ic('clip',26)}</span>사전 준비</div>
+    <div class="num">${up.length}<small>개 행사</small></div>
+    <p class="what">${nx?`가장 가까운 행사까지 <span class="dd">D-${diff(d,nx.s)}</span>`:'45일 안에 예정된 행사가 없어요'}</p>
+    <p class="meta">${nx?`${nx.short} · 점검 필요 구역 ${needZ}곳`:'새 행사가 다가오면 여기에 표시돼요'}</p>
+    <div class="go">준비할 일 보기 ${ic('arrow')}</div></a>
+   <a class="big field" href="#field">${ghost('radar')}<div class="lab"><span class="ico">${ic('flag',26)}</span>진행 중인 행사</div>
+    <div class="num">${on.length}<small>개 행사</small></div>
+    ${on.length?`<ul class="evts">${on.slice(0,3).map(f=>`<li><b>${f.short}</b><span>${mdS(f.s)}~${mdS(f.e)}</span></li>`).join('')}${on.length>3?`<li class="more">외 ${on.length-3}개</li>`:''}</ul>`:'<p class="what">오늘 진행 중인 행사가 없어요</p>'}
+    <div class="go">${on.length?'현장 관리 시작':'현장 관리 화면 보기'} ${ic('arrow')}</div></a>
+   <a class="big res" href="#results">${ghost('result')}<div class="lab"><span class="ico">${ic('result',26)}</span>운영 결과</div>
+    <div class="num">${unrev}<small>건</small></div>
+    <p class="what">아직 열어보지 않은 결과 보고서</p>
+    <p class="meta">${last?`종료 행사 ${en.length}개 · 최근 ${last.short} (${mdS(last.e)} 종료)`:'종료된 행사가 없어요'}</p>
+    <div class="go">결과 보고서 보기 ${ic('arrow')}</div></a>
+  </div>
+  <div class="minis">${mini('#field','check','#12A46E',done,'오늘 확인 완료')}${mini('#field','clock','#D98A00',prog,'현장 확인 중')}${mini('#equipment','alert','#E0343A',warn,'장비 확인 필요')}${mini('#equipment','help','#8A94A6',unk,'장비 상태 미확인')}</div></section>`}
+
+/* ---------- ADM-02 사전 준비 ---------- */
+function emptyHero(cls,icn,t,p,btns){return `<section class="anim"><div class="emptyhero ${cls}"><span class="eic">${ic(icn,38)}</span><h1>${t}</h1><p>${p}</p><div class="erow">${btns}</div><p class="hint">상단의 ‘시연 기준일’을 바꾸면 다른 운영 상황을 볼 수 있어요.</p></div></section>`}
+function vPrep(){const up=upcoming(),d=state.date;
+  if(!up.length)return emptyHero('or','clip','예정된 축제가 없어요','기준일로부터 45일 안에 시작하는 축제가 없습니다.','<a class="btn" href="#results">운영 결과 보기</a>');
+  return `<section class="anim"><div class="vh"><div><h1 class="h2">사전 준비</h1><p class="sub">다가오는 축제 ${up.length}개 · 축제를 누르면 준비할 일을 볼 수 있어요</p></div><span class="note">시연용 데이터</span></div>
+  <div class="pgrid">${up.map((f,i)=>{const p=readiness(f),zn=f.zones.length,inst=f.zones.filter(z=>z.dev).length,need=f.zones.filter(zoneNeed).length,hist=f.zones.reduce((a,z)=>a+pastCnt(z),0);
+   return `<a class="pcard ${i===0?'first':''}" href="#prep-${f.id}"><div class="pc-top"><div class="dday"><small>시작까지</small><b>D-${diff(d,f.s)}</b></div>${ring(p,i===0?'#2B1600':'#FF9A1F',i===0?110:80)}</div>
+   <h3>${f.name}</h3><p class="pv">${ic('pin',16)}${f.dist} ${f.venue} · ${mdS(f.s)}~${mdS(f.e)}</p>
+   <div class="chips"><span>${ic('park',16)}관리 구역 <b>${zn}</b></span><span>${ic('device',16)}장비 설치 <b>${inst}/${zn}</b></span><span class="${need?'warnc':''}">${ic('alert',16)}점검 필요 <b>${need}</b></span><span>${ic('stats',16)}지난 회차 위반 의심 <b>${hist}</b></span></div>
+   <div class="go2">준비할 일 보기 ${ic('arrow',18)}</div></a>`}).join('')}</div></section>`}
+function vPrepD(f){const d=state.date,fs=festStatus(f),ck=getCk(f),p=readiness(f);
+  return `<section class="anim"><a class="backl" href="#prep">${ic('back',18)}사전 준비 목록</a>
+  <div class="dhero"><div class="ddbig"><small>${fs==='up'?'시작까지':'현재 상태'}</small><b>${fs==='up'?'D-'+diff(d,f.s):FSL[fs]}</b></div><div><h1 class="h2">${f.name}</h1><p class="sub">${f.dist} ${f.venue} · ${md(f.s)} ~ ${md(f.e)} (${diff(f.s,f.e)+1}일)</p></div></div>
+  <div class="pd-grid">
+   <div class="card pad"><div class="ch"><h2>관리 대상 주차구역 ${f.zones.length}곳</h2><span class="note">시연용 데이터</span></div>
+    <div class="minimap">${mapSvg({vb:focusVB(f,330),fests:[f],mode:'mini'})}</div>
+    <ul class="zl">${f.zones.map(z=>{const need=zoneNeed(z);return `<li class="zr"><span class="zi ${need?'w':''}">${ic('park',22)}</span><div><b>${z.name}</b><span>장애인전용 ${z.sp}면 · ${z.dev?`장비 ${z.dev}대 설치됨`:'장비 미설치'}</span></div><div class="zr-r">${need?`<span class="badge b-warn">${ic('alert',14)}${need}</span>`:`<span class="badge b-ok">${ic('check',14)}점검 이상 없음</span>`}<small>지난 회차 위반 의심 ${pastCnt(z)}건</small></div></li>`}).join('')}</ul></div>
+   <div class="colst">
+    <div class="card pad"><div class="ch"><h2>관리 준비 체크리스트</h2><span style="color:#E07E00">${ring(p,'#FF9A1F',66)}</span></div>
+     <ul class="ck">${CK.map((t,i)=>`<li><button class="ckb ${ck[i]?'on':''}" data-act="ck" data-f="${f.id}" data-i="${i}" aria-pressed="${ck[i]}"><span class="box">${ck[i]?ic('check',16):''}</span><span class="t">${t}</span></button></li>`).join('')}</ul></div>
+    <div class="card pad review"><div class="ch"><h2>검토용 기능</h2><span class="rtag">미확정 · 시연만 가능</span></div>
+     <div class="rv"><h3>${ic('users',18)}관리 인력 배치</h3><p>구역별 현장 확인 인력 배치안을 작성하는 기능입니다. 운영 방식이 확정되지 않아 배치 인원은 표시하지 않습니다.</p></div>
+     <div class="rv"><h3>${ic('park',18)}임시 장애인전용 주차구역 확보</h3><p>${f.zones.filter(z=>!z.dev).length?`장비 미설치 구역 ${f.zones.filter(z=>!z.dev).length}곳 주변 임시 구역 지정 여부를 검토하는 기능입니다.`:'행사장 주변 임시 구역 지정 여부를 검토하는 기능입니다.'}</p></div>
+     <button class="btn" data-act="toast" data-m="검토용 기능입니다. 실제 배치·확보 요청은 전송되지 않습니다.">${ic('memo',16)}검토 의견 남기기</button></div>
+   </div></div></section>`}
+
+/* ---------- ADM-03 현장 관리 ---------- */
+const recRow=r=>`<li><button class="rrow" data-rec="${r.id}"><span class="rt">${hm(r.t)}</span><div><b>${TYPES[r.type]}</b><small>탐지 #${r.no} · ${ZB[r.z].name} · 신뢰도 ${r.conf}%</small></div>${rbadge(r.st)}</button></li>`;
+function vField(q){const on=ongoing();
+  if(!on.length){const nx=upcoming()[0];return emptyHero('','radar','진행 중인 축제가 없어요',nx?`다음 축제 <b>${nx.name}</b>까지 D-${diff(state.date,nx.s)}`:'45일 안에 예정된 축제도 없어요','<a class="btn wh" href="#prep">사전 준비 보기</a><a class="btn wh" href="#results">운영 결과 보기</a>')}
+  const f=on.find(x=>x.id===q)||on.find(x=>x.id===state.ff)||on[0];state.ff=f.id;
+  const zs=zoneStats(f).sort((a,b)=>b.score-a.score||(b.last||0)-(a.last||0)),rs=records(f),c=k=>rs.filter(r=>r.st===k).length;
+  return `<section class="fv anim">
+  <div class="fhead"><div><h1 class="h2">${f.name}</h1><p class="sub">${f.dist} ${f.venue} · ${diff(f.s,state.date)+1}일차 / ${diff(f.s,f.e)+1}일 · 오늘 ${NOW}까지 기록 (시연 데이터)</p></div>
+   <div class="tabs" role="tablist" aria-label="진행 중인 축제 선택">${on.map(x=>`<a role="tab" class="tab" aria-selected="${x.id===f.id}" href="#field-${x.id}">${x.short}<b>${records(x).filter(r=>r.st==='unc').length}</b></a>`).join('')}</div></div>
+  <div class="kpis">
+   <button class="kpi k-blue" data-act="list" data-f="${f.id}" data-s="all"><span>${ic('radar',18)}오늘 위반 의심</span><strong>${rs.length}<small>건</small></strong><em>현장 확인 중 ${c('prog')}건 포함 · 누르면 전체 기록</em></button>
+   <button class="kpi k-red" data-act="list" data-f="${f.id}" data-s="unc"><span>${ic('alert',18)}미확인</span><strong>${c('unc')}<small>건</small></strong><em>먼저 확인이 필요해요</em></button>
+   <button class="kpi k-green" data-act="list" data-f="${f.id}" data-s="done"><span>${ic('check',18)}확인 완료</span><strong>${c('done')}<small>건</small></strong><em>확인율 ${rs.length?Math.round(c('done')/rs.length*100):0}%</em></button>
+  </div>
+  <div class="fgrid">
+   <div class="card mapcard">${mapSvg({vb:focusVB(f,300),fests:[f],mode:'field'})}<div class="maptag">${ic('info',14)}시연용 지도 · 실제 위치와 다름</div>${legend(['urgent','prog','ok','unknown'])}</div>
+   <div class="card prio"><div class="ph"><h2>먼저 확인할 구역</h2><button class="crit" data-act="crit" aria-expanded="false">${ic('info',14)}시연용 기준</button></div>
+    <div class="critbox" id="critbox" hidden>시연용 산정 기준 — 미확인 × 3점 + 확인 중 × 1점 + 최근 30분 내 탐지 시 2점. 실제 우선순위 산정 기준은 확정되지 않았습니다.</div>
+    <ol class="plist">${zs.map((z,i)=>`<li><button class="prow" data-zone="${z.z.id}"><span class="rank">${i+1}</span><div><div class="pname">${z.z.name}</div><div class="pmeta"><span>위반 의심 <b>${z.tot}</b></span><span class="${z.unc?'tred':''}">미확인 <b>${z.unc}</b></span><span>최근 탐지 <b>${z.last!=null?hm(z.last):'없음'}</b></span></div></div>${badge(z.st)}</button></li>`).join('')}</ol></div>
+  </div></section>`}
+
+/* ---------- ADM-05 관리 지도 ---------- */
+function mapSide(fs,counts){const s=state.msel;
+  if(s){const [k,id]=s.split(':');let h=`<div class="mhead"><p class="kicker">`;
+   if(k==='zone'){const z=ZB[id],f=z.f,st=zoneState(z),fs2=festStatus(f),zs=fs2==='on'?zoneStats(f).find(x=>x.z===z):null;
+    h+=`${ic('park',16)}장애인전용 주차구역</p><button class="ib" data-act="mclear" aria-label="선택 해제">${ic('x',18)}</button></div><h3>${z.name}</h3><p class="muted">${f.short} · ${f.dist} · ${z.sp}면</p><p style="margin:10px 0 0">${badge(st)}</p>
+    ${zs?`<div class="tri sm"><div><b>${zs.tot}</b><span>위반 의심</span></div><div class="tr"><b>${zs.unc}</b><span>미확인</span></div><div class="tg"><b>${zs.done}</b><span>확인 완료</span></div></div>`:''}
+    <h4>관리 장비</h4>${eqOf(z).map(e=>{const q=eqSt(e);return `<button class="eqb" data-msel="dev:${e.id}">${ic('device',18)}<span><b>${e.id}</b><small>${e.type}</small></span>${badge(q.s)}</button>`}).join('')||'<p class="muted">설치된 장비가 없어요</p>'}
+    ${fs2==='on'?`<button class="btn full" data-act="openzone" data-f="${f.id}" data-z="${z.id}">현장 관리에서 기록 보기 ${ic('arrow',16)}</button>`:fs2==='up'?`<a class="btn full" href="#prep-${f.id}">사전 준비 보기 ${ic('arrow',16)}</a>`:`<a class="btn full" href="#results-${f.id}">결과 보고서 보기 ${ic('arrow',16)}</a>`}`}
+   else if(k==='venue'){const f=FB[id],fs2=festStatus(f);
+    h+=`${ic('flag',16)}행사장</p><button class="ib" data-act="mclear" aria-label="선택 해제">${ic('x',18)}</button></div><h3>${f.name}</h3><p class="muted">${f.dist} ${f.venue}</p><p class="muted">${md(f.s)} ~ ${md(f.e)} · ${FSL[fs2]}</p>
+    <h4>관리 구역 ${f.zones.length}곳</h4>${f.zones.map(z=>`<button class="eqb" data-msel="zone:${z.id}">${ic('park',18)}<span><b>${z.name}</b><small>${z.sp}면 · 장비 ${z.dev}대</small></span>${badge(zoneState(z))}</button>`).join('')}
+    <a class="btn full" href="${fs2==='on'?'#field-'+f.id:fs2==='up'?'#prep-'+f.id:'#results-'+f.id}">${fs2==='on'?'현장 관리로 이동':fs2==='up'?'사전 준비 보기':'결과 보고서 보기'} ${ic('arrow',16)}</a>`}
+   else{const e=EB[id],q=eqSt(e);
+    h+=`${ic('device',16)}관리 장비 (시연용)</p><button class="ib" data-act="mclear" aria-label="선택 해제">${ic('x',18)}</button></div><h3>${e.id}</h3><p class="muted">${e.type} · ${e.z.name}</p><p style="margin:10px 0 0">${badge(q.s)}</p><div class="mgrid"><div><span>마지막 수신</span><b>${q.last}</b></div><div><span>연계 행사</span><b>${e.f.short}</b></div></div><button class="btn full" data-dev="${e.id}">장비 상세 열기 ${ic('arrow',16)}</button>`}
+   return h}
+  const n=Object.values(counts).reduce((a,b)=>a+b,0);
+  return `<h3>구역 상태 요약</h3><p class="muted">표시 중인 축제 ${fs.length}개 · 관리 구역 ${n}곳</p><ul class="sumL">${['urgent','prog','ok','unknown','prep','ended'].map(k=>`<li><button data-act="set" data-k="mf.status" data-v="${state.mf.status===k?'all':k}" aria-pressed="${state.mf.status===k}">${badge(k)}<b>${counts[k]||0}</b></button></li>`).join('')}</ul><p class="hint">${ic('pin',16)}지도의 마커를 누르면 이 자리에 상세 정보가 표시돼요.</p>`}
+function vMap(){const m=state.mf,ff=m.fest!=='all'?FB[m.fest]:null,fs=F.filter(f=>(m.fest==='all'||f.id===m.fest)&&(m.dist==='all'||f.dist===m.dist)),zf=z=>m.status==='all'||zoneState(z)===m.status,counts={};
+  fs.forEach(f=>f.zones.forEach(z=>{const k=zoneState(z);counts[k]=(counts[k]||0)+1}));
+  const LN={venue:'행사장',zone:'주차구역',dev:'장비'};
+  return `<section class="anim"><div class="vh"><div><h1 class="h2">관리 지도</h1><p class="sub">행사장 · 장애인전용 주차구역 · 관리 장비의 위치와 상태</p></div></div>
+  <div class="frow">${sel('mf.fest','flag',[['all','모든 축제'],...F.map(f=>[f.id,`${f.short} (${FSL[festStatus(f)]})`])],m.fest)}${sel('mf.dist','pin',distOpts,m.dist)}${sel('mf.status','layers',[['all','전체 상태'],...['urgent','prog','ok','unknown','prep','ended'].map(k=>[k,ST[k][0]])],m.status)}<span class="sp"></span>${Object.keys(LN).map(k=>`<button class="tog" data-act="layer" data-k="${k}" aria-pressed="${m.layers[k]}">${LN[k]}</button>`).join('')}</div>
+  <div class="mapwrap"><div class="card bigmap">${mapSvg({vb:ff?focusVB(ff,400):[0,40,960,640],focus:!!ff,fests:fs,mode:'map',zf,layers:m.layers,sel:state.msel})}<div class="maptag">${ic('info',14)}${ff?`${esc(ff.name)} 주변 · `:''}시연용 지도 · 실제 위치·축척과 다릅니다</div>${ff?`<button class="btn" style="position:absolute;top:12px;right:12px" data-act="set" data-k="mf.fest" data-v="all">${ic('map',16)}전체 지도 보기</button>`:''}${legend(['urgent','prog','ok','unknown','prep','ended'])}</div><aside class="card mside pad">${mapSide(fs,counts)}</aside></div></section>`}
+
+/* ---------- ADM-06 운영 결과 ---------- */
+function report(f){const days=[];for(let x=f.s;x<=f.e;x=add(x,1))days.push({x,...dayData(f,x)});
+  const total=days.reduce((a,b)=>a+b.total,0),unc=days.reduce((a,b)=>a+b.unc,0),hours=Array(14).fill(0);days.forEach(dd=>dd.hours.forEach((v,i)=>hours[i]+=v));
+  const zones=f.zones.map(z=>({l:z.name,v:days.reduce((a,dd)=>a+dd.zc[z.id],0)})).sort((a,b)=>b.v-a.v);
+  const peakH=hours.indexOf(Math.max(...hours))+9,top=zones[0],bd=days.reduce((a,b)=>b.total>a.total?b:a),noDev=f.zones.filter(z=>!z.dev);
+  const notes=[[`${peakH}시~${peakH+1}시 탐지 최다`,'이 시간대에 현장 확인 순회를 집중하는 방안을 검토하세요.'],[`${top.l} ${top.v}건 (${Math.round(top.v/Math.max(1,total)*100)}%)`,'안내 표지 보강·사전 홍보 대상 구역으로 검토하세요.'],[`${mdS(bd.x)} (${DOW[bd.x.getDay()]}) 하루 ${bd.total}건으로 최다`,'같은 요일·일정에 현장 확인을 늘리는 방안을 검토하세요.'],[`미확인 ${unc}건 남음`,unc?'행사 종료 후 미확인 기록 정리 절차를 점검하세요.':'모든 기록이 확인되었어요.']];
+  if(noDev.length)notes.push([`장비 미설치 ${noDev.length}곳`,`${noDev.map(z=>z.name).join(', ')} — 다음 행사 전 장비 설치 여부를 검토하세요.`]);
+  return{days,total,unc,done:total-unc,hours,zones,peakH,notes}}
+function vRes(){const en=ended();
+  if(!en.length)return emptyHero('gr','result','종료된 축제가 없어요','기준일 이전에 끝난 축제가 없습니다.','<a class="btn wh" href="#prep">사전 준비 보기</a>');
+  return `<section class="anim"><div class="vh"><div><h1 class="h2">운영 결과</h1><p class="sub">종료된 축제 ${en.length}개 · 카드를 누르면 결과 보고서가 열려요</p></div><span class="note">시연용 데이터</span></div>
+  <div class="rgrid">${en.map((f,i)=>{const r=report(f);return `<a class="rcard ${i===0?'first':''}" href="#results-${f.id}">${!state.rev[f.id]?'<span class="newt">새 결과</span>':''}<p class="rp">${mdS(f.s)}~${mdS(f.e)} · 종료 ${diff(f.e,state.date)}일 지남</p><h3>${f.name}</h3><div class="rnum">${r.total}<small>건</small></div><p class="rl">총 위반 의심</p><div class="pbar" aria-label="확인율 ${Math.round(r.done/r.total*100)}%"><i style="width:${r.done/r.total*100}%"></i></div><div class="rfoot"><span>${ic('check',16)}확인 완료 ${r.done}</span><span>${ic('alert',16)}미확인 ${r.unc}</span></div></a>`}).join('')}</div></section>`}
+function vResD(f){state.rev[f.id]=true;const r=report(f),G='#0C9467';
+  return `<section class="anim"><a class="backl" href="#results">${ic('back',18)}운영 결과 목록</a>
+  <div class="vh"><div><h1 class="h2">${f.name} 결과 보고서</h1><p class="sub">${f.dist} ${f.venue} · 행사 기간 ${md(f.s)} ~ ${md(f.e)} (${r.days.length}일) · 시연용 데이터</p></div><button class="btn" data-act="toast" data-m="검토용 기능입니다. 실제 보고서 파일은 생성되지 않습니다.">${ic('dl',18)}보고서 다운로드 <span class="rtag sm">검토용</span></button></div>
+  <div class="tiles">${tile('총 위반 의심',r.total,'건','t-green')}${tile('확인 완료',r.done,'건','tg',`확인율 ${Math.round(r.done/r.total*100)}%`)}${tile('미확인',r.unc,'건','tr')}${tile('탐지가 가장 많은 시간',r.peakH+'시','','')}</div>
+  <div class="rep-grid">
+   <div class="card pad"><div class="ch"><h2>일자별 위반 의심 탐지</h2></div><div class="chart">${cols(r.days.map(x=>({l:mdS(x.x),v:x.total,tip:`${md(x.x)} · ${x.total}건`})),G,true)}</div></div>
+   <div class="card pad"><div class="ch"><h2>시간대별 탐지</h2><span class="muted">${r.peakH}시대 최다</span></div><div class="chart">${cols(r.hours.map((v,i)=>({l:String(i+9),v,tip:`${i+9}시대 · ${v}건`})),G)}</div></div>
+   <div class="card pad"><div class="ch"><h2>구역별 탐지</h2></div>${hbars(r.zones,G)}</div>
+   <div class="card pad notes"><div class="ch"><h2>다음 행사 관리 참고사항</h2><span class="note">시연용 자동 요약</span></div><ol>${r.notes.map(n=>`<li><b>${n[0]}</b><span>${n[1]}</span></li>`).join('')}</ol></div>
+  </div></section>`}
+
+/* ---------- ADM-07 장비 현황 ---------- */
+function vEq(){const ef=state.ef,all=EQ.map(e=>({e,...eqSt(e)})),c=k=>all.filter(x=>x.s===k).length,ord={warn:0,unk:1,ok:2};
+  const rows=all.filter(x=>(ef.s==='all'||x.s===ef.s)&&(ef.dist==='all'||x.e.f.dist===ef.dist)).sort((a,b)=>ord[a.s]-ord[b.s]);
+  return `<section class="anim"><div class="vh"><div><h1 class="h2">장비 현황</h1><p class="sub">장애인전용 주차구역 관리 장비 ${all.length}대 · 평상시 관리</p></div></div>
+  <div class="banner">${ic('info',20)}<span><b>시연용 데이터</b> — 실제 장비 운영 상태 데이터의 확보 여부는 아직 확정되지 않았습니다. 수신 시각은 시연 기준 시각(${NOW})을 기준으로 만든 예시입니다.</span></div>
+  <div class="tiles">${tile('전체 장비',all.length,'대','t-navy')}${tile(ic('check',16)+'정상 작동',c('ok'),'대','tg')}${tile(ic('alert',16)+'확인 필요',c('warn'),'대','ta')}${tile(ic('help',16)+'상태 미확인',c('unk'),'대','tgr')}</div>
+  <div class="frow">${chipset('ef.s',[['all','전체'],['warn','확인 필요'],['unk','상태 미확인'],['ok','정상 작동']],ef.s)}${sel('ef.dist','pin',distOpts,ef.dist)}</div>
+  <div class="card tblc"><table class="tbl"><thead><tr><th>장비</th><th>종류</th><th>설치 위치</th><th>지역</th><th>운영 상태</th><th>마지막 데이터 수신</th><th>연계 행사</th></tr></thead><tbody>${rows.map(x=>`<tr data-dev="${x.e.id}" tabindex="0"><td><b>${x.e.id}</b></td><td>${x.e.type}</td><td>${x.e.z.name}</td><td>${x.e.f.dist}</td><td>${badge(x.s)}</td><td>${x.last}</td><td>${x.e.f.short}</td></tr>`).join('')||'<tr><td colspan="7" class="empty">조건에 맞는 장비가 없어요</td></tr>'}</tbody></table></div></section>`}
+
+/* ---------- ADM-08 전체 통계 ---------- */
+function statsData(){const s=state.sf,d=state.date,from=s.period==='4w'?add(d,-27):s.period==='12w'?add(d,-83):day(9,1);
+  const fs=F.filter(f=>(s.dist==='all'||f.dist===s.dist)&&(s.fest==='all'||f.id===s.fest));
+  const nW=Math.max(1,Math.ceil((diff(from,d)+1)/7)),weeks=Array.from({length:nW},(_,i)=>({l:mdS(add(from,i*7)),v:0}));
+  const hours=Array(14).fill(0),dist={},fest={};let tot=0,done=0,unc=0,prog=0;
+  fs.forEach(f=>{for(let x=f.s;x<=f.e&&x<=d;x=add(x,1)){if(x<from)continue;let t,h;
+    if(+x===+d){const rs=records(f);t=rs.length;h=Array(14).fill(0);rs.forEach(r=>{h[Math.min(13,Math.max(0,Math.floor(r.t/60)-9))]++;if(r.st==='done')done++;else if(r.st==='prog')prog++;else unc++})}
+    else{const dd=dayData(f,x);t=dd.total;h=dd.hours;done+=dd.done;unc+=dd.unc}
+    tot+=t;h.forEach((v,i)=>hours[i]+=v);weeks[Math.floor(diff(from,x)/7)].v+=t;dist[f.dist]=(dist[f.dist]||0)+t;fest[f.id]=(fest[f.id]||0)+t}});
+  weeks.forEach(w=>w.tip=`${w.l} 주간 · ${w.v}건`);
+  return{from,tot,done,unc,prog,weeks,hours:hours.map((v,i)=>({l:String(i+9),v,tip:`${i+9}시대 · ${v}건`})),dists:DN.filter(n=>s.dist==='all'||n===s.dist).map(n=>({l:n,v:dist[n]||0})).sort((a,b)=>b.v-a.v),fests:fs.filter(f=>fest[f.id]).map(f=>({l:f.short,v:fest[f.id]})).sort((a,b)=>b.v-a.v)}}
+function vStats(){const sf=state.sf,S=statsData(),B='#1F5BFF';
+  return `<section class="anim"><div class="vh"><div><h1 class="h2">전체 통계</h1><p class="sub">${md(S.from)} ~ ${md(state.date)} · 모든 축제의 누적 관리 현황</p></div><span class="note">시연용 데이터</span></div>
+  <div class="frow">${chipset('sf.period',[['4w','최근 4주'],['12w','최근 12주'],['season','축제 시즌 전체 (9월~)']],sf.period)}${sel('sf.dist','pin',distOpts,sf.dist)}${sel('sf.fest','flag',[['all','모든 행사'],...F.map(f=>[f.id,f.short])],sf.fest)}</div>
+  <div class="tiles t3">${tile('누적 위반 의심',S.tot,'건','t-navy',S.tot?'':'선택한 조건에 해당하는 기록이 없어요')}${tile(ic('check',16)+'확인 완료',S.done,'건','tg',`확인율 ${S.tot?Math.round(S.done/S.tot*100):0}%`)}${tile(ic('alert',16)+'미확인 · 확인 중',S.unc+S.prog,'건','tr')}</div>
+  <div class="st-grid">
+   <div class="card pad span2"><div class="ch"><h2>기간별 위반 의심 탐지 (주 단위)</h2></div><div class="chart">${cols(S.weeks,B,S.weeks.length<=8)}</div></div>
+   <div class="card pad"><div class="ch"><h2>확인 및 처리 현황</h2></div>${stack([{l:'확인 완료',v:S.done,c:'#12A46E',i:'check'},{l:'확인 중',v:S.prog,c:'#D98A00',i:'clock'},{l:'미확인',v:S.unc,c:'#E0343A',i:'alert'}])}</div>
+   <div class="card pad"><div class="ch"><h2>지역별 탐지</h2></div>${hbars(S.dists,B)}</div>
+   <div class="card pad"><div class="ch"><h2>행사별 탐지 비교</h2></div>${hbars(S.fests,B)}</div>
+   <div class="card pad"><div class="ch"><h2>시간대별 탐지</h2></div><div class="chart sm">${cols(S.hours,B)}</div></div>
+  </div></section>`}
+
+/* ---------- 상세 패널 (ADM-04 등) ---------- */
+const dr=[];
+function zoneView(zid){return{idc:'ADM-03',title:'관리 구역 상세',body(){const z=ZB[zid],f=z.f,zs=zoneStats(f).find(x=>x.z===z),so={unc:0,prog:1,done:2},rs=records(f).filter(r=>r.z===zid).sort((a,b)=>so[a.st]-so[b.st]||b.t-a.t),eqs=eqOf(z);
+  return `<div class="zhead"><div><h3>${z.name}</h3><p>${f.short} · ${f.dist} · 장애인전용 ${z.sp}면</p></div>${badge(zs.st)}</div>
+  <div class="tri"><div><b>${zs.tot}</b><span>위반 의심</span></div><div class="tr"><b>${zs.unc}</b><span>미확인</span></div><div class="tg"><b>${zs.done}</b><span>확인 완료</span></div></div>
+  <h4>관리 장비</h4><div class="eqs">${eqs.length?eqs.map(e=>{const s=eqSt(e);return `<button class="eqb" data-dev="${e.id}">${ic('device',18)}<span><b>${e.id}</b><small>${e.type} · ${s.last}</small></span>${badge(s.s)}</button>`}).join(''):'<p class="muted">설치된 장비가 없어 탐지 데이터가 없습니다.</p>'}</div>
+  <h4>오늘 위반 의심 기록 <small>${rs.length}건 · 미확인 먼저</small></h4><ul class="recs">${rs.map(recRow).join('')||'<li class="muted">오늘 탐지된 기록이 없어요</li>'}</ul>`}}}
+function listView(fid,st){return{idc:'ADM-03',title:{all:'오늘 위반 의심 전체',unc:'미확인 기록',done:'확인 완료 기록'}[st],body(){const f=FB[fid],rs=records(f).filter(r=>st==='all'||r.st===st);
+  return `<p class="muted" style="margin-bottom:12px">${f.name} · 오늘 ${NOW}까지 ${rs.length}건 (시연 데이터)</p><ul class="recs">${rs.map(recRow).join('')||'<li class="muted">해당하는 기록이 없어요</li>'}</ul>`}}}
+function recView(id){return{idc:'ADM-04',title:'위반 의심 상세',body(){const r=RIDX[id],z=ZB[r.z],f=z.f,dev=eqOf(z)[0];
+  return `<div class="warnbox">${ic('info',18)}<span>AI 탐지 결과는 <b>위반 의심</b>이며 불법주차 확정이 아닙니다. 과태료 부과·자동 단속 기능은 제공하지 않습니다.</span></div>${shot(r,dev)}
+  <div class="mgrid"><div><span>탐지 발생 시각</span><b>오늘 ${hm(r.t)}</b><small>탐지 #${r.no}</small></div><div><span>발생 위치</span><b>${z.name}</b><small>${f.short} · ${f.dist}</small></div><div><span>위반 의심 유형</span><b>${TYPES[r.type]}</b></div><div><span>AI 신뢰도</span><b>${r.conf}%</b><div class="cbar"><i style="width:${r.conf}%"></i></div></div><div><span>탐지 장비</span><b>${dev?dev.id:'—'}</b></div><div><span>확인 상태</span>${rbadge(r.st)}${r.st==='done'&&r.res!=null?`<small>${RESULTS[r.res]}</small>`:''}</div></div>
+  <div class="sect"><div class="sh"><h4>확인 상태 변경</h4><span class="rtag sm">검토용</span></div><div class="seg" role="group" aria-label="확인 상태">${['unc','prog','done'].map(k=>`<button class="sg-${k}" data-act="st" data-id="${r.id}" data-v="${k}" aria-pressed="${r.st===k}">${ic(RS[k][1],16)}${RS[k][0]}</button>`).join('')}</div>
+   ${r.st==='done'?`<div class="resch"><span>확인 결과</span>${RESULTS.map((t,i)=>`<button class="chip" data-act="res" data-id="${r.id}" data-v="${i}" aria-pressed="${r.res===i}">${t}</button>`).join('')}</div>`:''}</div>
+  <div class="sect"><div class="sh"><h4>관리 메모</h4><span class="rtag sm">검토용</span></div><textarea id="memo" rows="3" placeholder="현장 확인 내용을 적어 주세요 (시연용 · 새로고침하면 사라져요)"></textarea><div class="mrow"><button class="btn" data-act="memo" data-id="${r.id}">${ic('memo',16)}메모 남기기</button></div></div>
+  <div class="sect"><h4>현장 확인 및 처리 기록</h4><ol class="tl">${r.logs.slice().reverse().map(l=>`<li><time>${l.t}</time><span>${esc(l.m)}</span></li>`).join('')}</ol></div>`}}}
+function devView(id){return{idc:'ADM-07',title:'장비 상세',body(){const e=EB[id],s=eqSt(e);
+  return `<div class="zhead"><div><h3>${e.id}</h3><p>${e.type} · ${e.z.name}</p></div>${badge(s.s)}</div><div class="banner sm">${ic('info',16)}<span>시연용 데이터 · 실제 장비 상태 연동 여부 미확정</span></div>
+  <div class="mgrid"><div><span>설치 위치</span><b>${e.z.name}</b><small>${e.f.dist}</small></div><div><span>마지막 데이터 수신</span><b>${s.last}</b></div><div><span>연계 행사</span><b>${e.f.short}</b><small>${FSL[festStatus(e.f)]}</small></div><div><span>설치일</span><b>${e.inst}</b><small>시연용</small></div></div>
+  <h4>최근 6시간 수신 상태</h4><div class="hist">${s.hist.map((h,i)=>{const hr=14-5+i;return `<div class="hc h-${h}" data-tip="${hr}시대 · ${ST[h][0]}">${ic(ST[h][1],16)}<span>${hr}시</span></div>`}).join('')}</div>
+  <div class="mrow" style="margin-top:18px"><button class="btn" data-act="toast" data-m="검토용 기능입니다. 실제 점검 요청은 전송되지 않습니다.">점검 요청 <span class="rtag sm">검토용</span></button></div>`}}}
+function drawDrawer(){const v=dr[dr.length-1],el=$('#drawer');if(!v){closeDrawer();return}
+  el.innerHTML=`<div class="dh">${dr.length>1?`<button class="ib" data-act="dback" aria-label="이전 패널">${ic('back')}</button>`:''}<span class="sid">${v.idc}</span><h2>${v.title}</h2><button class="ib" data-act="dclose" aria-label="닫기">${ic('x')}</button></div><div class="db">${v.body()}</div>`;
+  el.classList.add('on');el.setAttribute('aria-hidden','false');$('#scrim').classList.add('on')}
+function openDrawer(v,keep){if(!keep)dr.length=0;dr.push(v);drawDrawer();setTimeout(()=>{const b=$('#drawer [data-act=dclose]');b&&b.focus()},60)}
+function closeDrawer(){dr.length=0;const el=$('#drawer');el.classList.remove('on');el.setAttribute('aria-hidden','true');$('#scrim').classList.remove('on')}
+
+/* ---------- 라우팅 ---------- */
+const PAGES={home:['ADM-01','메인 대시보드'],prep:['ADM-02','사전 준비'],field:['ADM-03','현장 관리'],map:['ADM-05','관리 지도'],results:['ADM-06','운영 결과'],equipment:['ADM-07','장비 현황'],stats:['ADM-08','전체 통계']};
+const NAV=[['g','축제 운영'],['home','홈','home','#0E1630'],['prep','사전 준비','clip','#E07E00'],['field','현장 관리','radar','#1F5BFF'],['map','관리 지도','map','#0B86A3'],['results','운영 결과','result','#0C9467'],['g','평상시 관리'],['equipment','장비 현황','device','#475569'],['stats','전체 통계','stats','#3B4CCA']];
+$('#nav').innerHTML=NAV.map(n=>n[0]==='g'?`<p class="grp">${n[1]}</p>`:`<a href="#${n[0]}" data-p="${n[0]}" style="--c:${n[3]}"><span class="ni">${ic(n[2],18)}</span><span class="t">${n[1]}</span><span class="bdg" id="nb-${n[0]}" hidden></span></a>`).join('');
+$('#backBtn').innerHTML=ic('back');
+function setSb(off){document.body.classList.toggle('sb-off',off);const b=$('#sbBtn');b.innerHTML=ic(off?'menu':'side');b.setAttribute('aria-expanded',String(!off));b.setAttribute('aria-label',off?'메뉴 펼치기':'메뉴 접기');$('.side').setAttribute('aria-hidden',String(off));$('.side').inert=off;try{localStorage.setItem('sbOff',off?'1':'0')}catch(e){}}
+let sbInit=false;try{sbInit=localStorage.getItem('sbOff')==='1'}catch(e){}
+setSb(sbInit);$('#dateBtn').insertAdjacentHTML('afterbegin',ic('cal',18));$('#demoTag').insertAdjacentHTML('afterbegin',ic('info',14));
+function route(){const h=location.hash.slice(1)||'home',i=h.indexOf('-'),p=i>0?h.slice(0,i):h,q=i>0?h.slice(i+1):'';return PAGES[p]?{p,q}:{p:'home',q:''}}
+function setBadge(id,v,neutral){const b=$('#nb-'+id);if(!b)return;b.hidden=!v;b.textContent=v;b.classList.toggle('n',!!neutral)}
+function render(quiet){const {p,q}=route(),f=FB[q];let html,title=PAGES[p][1];
+  if(p==='home')html=vHome();
+  else if(p==='prep'){html=f?vPrepD(f):vPrep();if(f)title='사전 준비 · '+f.short}
+  else if(p==='field')html=vField(q);
+  else if(p==='map')html=vMap();
+  else if(p==='results'){if(f&&festStatus(f)==='end'){html=vResD(f);title='운영 결과 · 보고서'}else html=vRes()}
+  else if(p==='equipment')html=vEq();else html=vStats();
+  const v=$('#view');v.classList.toggle('quiet',!!quiet);v.innerHTML=html;
+  $('#sid').textContent=PAGES[p][0];$('#tname').textContent=title;document.title=`${title} · 축제기간 주차구역 운영 지원`;
+  document.querySelectorAll('#nav a').forEach(a=>{const on=a.dataset.p===p;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  setBadge('prep',upcoming().length,true);setBadge('field',ongoing().reduce((a,x)=>a+records(x).filter(r=>r.st==='unc').length,0));
+  setBadge('results',ended().filter(x=>!state.rev[x.id]).length);setBadge('equipment',EQ.filter(e=>eqSt(e).s!=='ok').length);
+  $('#backBtn').hidden=hist.length<2;
+  const d=state.date;$('#dateLbl').textContent=`${d.getMonth()+1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`;
+  if(!quiet)window.scrollTo(0,0);
+  if(state.pz){const z=state.pz;state.pz=null;openDrawer(zoneView(z))}}
+const hist=[location.hash||'#home'];let popping=false;
+window.addEventListener('hashchange',()=>{const h=location.hash||'#home';if(popping)popping=false;else hist.push(h);if(hist.length>40)hist.shift();closeDrawer();render()});
+function goBack(){if(hist.length>1){hist.pop();popping=true;location.hash=hist[hist.length-1]}else location.hash='home'}
+
+/* ---------- 기준일 ---------- */
+const PRE=[['2026-09-19','풍암호수 음악축제 진행'],['2026-09-27','양림 골목축제 진행'],['2026-10-09','축제 2개 동시 진행 (기본)'],['2026-10-24','김치 문화축제 진행'],['2026-11-20','모든 축제 종료']];
+function drawPop(){const cur=ymd(state.date);$('#pop').innerHTML=`<h4>시연 기준일 변경</h4><p>날짜를 바꾸면 예정·진행·종료 축제와 관리 정보가 함께 바뀌어요.</p><div class="pre">${PRE.map(([v,t])=>{const [,m,dd]=v.split('-').map(Number);return `<button data-act="date" data-v="${v}" aria-pressed="${cur===v}"><b>${m}월 ${dd}일</b><span>${t}</span></button>`}).join('')}</div><label>직접 선택<input type="date" id="dateIn" min="2026-09-01" max="2026-11-30" value="${cur}"></label><p style="margin:10px 0 0">시연 기준 시각은 ${NOW}로 고정돼요.</p>`}
+function togglePop(force){const p=$('#pop'),show=force!=null?force:p.hidden;if(show)drawPop();p.hidden=!show;$('#dateBtn').setAttribute('aria-expanded',String(show))}
+function setDate(v){const [yy,mm,dd]=v.split('-').map(Number);if(!yy||!mm||!dd)return;state.date=new Date(yy,mm-1,dd);state.msel=null;closeDrawer();togglePop(false);
+  const {p}=route();if(location.hash.slice(1)!==p&&location.hash)location.hash=p;else render();toast(`시연 기준일을 ${md(state.date)}로 바꿨어요`)}
+
+/* ---------- 토스트·툴팁 ---------- */
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+const tip=$('#tip');
+document.addEventListener('mouseover',e=>{const t=e.target.closest('[data-tip]');if(!t){tip.hidden=true;return}tip.textContent=t.dataset.tip;tip.hidden=false});
+document.addEventListener('mousemove',e=>{if(!tip.hidden){const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8);tip.style.left=x+'px';tip.style.top=(e.clientY+16)+'px'}});
+
+/* ---------- 이벤트 ---------- */
+function setPath(k,v){const [o,key]=k.split('.');state[o][key]=v}
+function act(a){const d=a.dataset;
+  switch(d.act){
+  case 'sb':setSb(!document.body.classList.contains('sb-off'));break;
+  case 'dclose':closeDrawer();break;
+  case 'dback':dr.pop();drawDrawer();break;
+  case 'back':goBack();break;
+  case 'datepop':togglePop();break;
+  case 'date':setDate(d.v);break;
+  case 'list':openDrawer(listView(d.f,d.s));break;
+  case 'crit':{const b=$('#critbox');b.hidden=!b.hidden;a.setAttribute('aria-expanded',String(!b.hidden));break}
+  case 'ck':{const c=getCk(FB[d.f]);c[+d.i]=!c[+d.i];render(true);toast(c[+d.i]?'준비 항목을 완료로 표시했어요':'준비 항목 완료를 취소했어요');break}
+  case 'toast':toast(d.m);break;
+  case 'set':setPath(d.k,d.v);render(true);break;
+  case 'layer':state.mf.layers[d.k]=!state.mf.layers[d.k];render(true);break;
+  case 'mclear':state.msel=null;render(true);break;
+  case 'openzone':state.pz=d.z;if(location.hash==='#field-'+d.f)render();else location.hash='field-'+d.f;break;
+  case 'st':{const r=RIDX[d.id];if(r.st!==d.v){r.logs.push({t:NOW,m:`상태 변경: ${RS[r.st][0]} → ${RS[d.v][0]} (시연)`});r.st=d.v;if(d.v!=='done')r.res=null;toast(`확인 상태를 ‘${RS[d.v][0]}’(으)로 바꿨어요 (시연)`)}render(true);drawDrawer();break}
+  case 'res':{const r=RIDX[d.id];r.res=+d.v;r.logs.push({t:NOW,m:`확인 결과 기록: ${RESULTS[r.res]} (시연)`});drawDrawer();toast('확인 결과를 기록했어요 (시연)');break}
+  case 'memo':{const t=$('#memo'),v=t.value.trim();if(!v){toast('메모 내용을 입력해 주세요');t.focus();break}RIDX[d.id].logs.push({t:NOW,m:'메모: '+v});drawDrawer();toast('메모를 기록에 추가했어요 (시연)');break}
+  }}
+document.addEventListener('click',e=>{const t=e.target,inDr=!!t.closest('#drawer');
+  if(!t.closest('.dwrap')&&!$('#pop').hidden)togglePop(false);
+  const a=t.closest('[data-act]');if(a){act(a);return}
+  const z=t.closest('[data-zone]');if(z){openDrawer(zoneView(z.dataset.zone),inDr);return}
+  const r=t.closest('[data-rec]');if(r){openDrawer(recView(r.dataset.rec),inDr);return}
+  const dv=t.closest('[data-dev]');if(dv){openDrawer(devView(dv.dataset.dev),inDr);return}
+  const ms=t.closest('[data-msel]');if(ms){state.msel=ms.dataset.msel;render(true);return}
+  if(t.closest('#scrim'))closeDrawer()});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='dateIn'){setDate(t.value);return}if(t.dataset.bind){setPath(t.dataset.bind,t.value);if(t.dataset.bind!=='mf.status')state.msel=null;render(true)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#pop').hidden)togglePop(false);else if(dr.length)closeDrawer();return}
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches('g[tabindex],tr[tabindex]')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+
+render();
+}
+</script>
+</body>
+</html>
