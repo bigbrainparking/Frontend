@@ -485,21 +485,47 @@
     gap: 0;
 }
 
-[data-testid="stSidebar"] [class*="st-key-menu-"] { position: relative; }
+.st-key-dashboard-menu {
+    --menu-link-height: 50px;
+    --menu-row-inset: 2px;
+    --menu-badge-end: 12px;
+}
 
-[data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"] a {
+.st-key-dashboard-menu [class*="st-key-menu-"] {
+    position: relative;
+    box-sizing: border-box;
+    padding-block: var(--menu-row-inset);
+}
+
+[data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"] a[data-testid="stPageLink-NavLink"] {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    block-size: var(--menu-link-height);
+    min-block-size: var(--menu-link-height);
     gap: 12px;
-    margin-block: 0;
-    padding: 10px 12px;
-    min-height: 46px;
+    margin: 0;
+    padding: 0 12px;
+    overflow: hidden;
     border-radius: 14px;
     color: #c9d2ea;
     font-size: 15.5px;
     font-weight: 700;
+    line-height: 1.4;
 }
 
-[data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"]:has(.dashboard-menu-badge) a {
+[data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"]:has(.dashboard-menu-badge) a[data-testid="stPageLink-NavLink"] {
     padding-inline-end: 45px;
+}
+
+.st-key-dashboard-menu [class*="st-key-menu-"] a > span:has([data-testid="stMarkdownContainer"]) {
+    min-width: 0;
+}
+
+[data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"] a [data-testid="stMarkdownContainer"] p {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .st-key-dashboard-menu [class*="st-key-menu-"] a > span:has([data-testid="stIconMaterial"]) {
@@ -514,7 +540,7 @@
     background: var(--menu-art) center / 18px no-repeat rgba(255, 255, 255, .07);
 }
 
-[data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"] a:hover {
+[data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"] a[data-testid="stPageLink-NavLink"]:hover {
     background: rgba(255, 255, 255, .07);
     color: #fff;
 }
@@ -523,7 +549,7 @@
     color: inherit;
 }
 
-[data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"][class*="-selected"] a {
+[data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"][class*="-selected"] a[data-testid="stPageLink-NavLink"] {
     background: #fff;
     color: var(--dashboard-navy);
 }
@@ -538,19 +564,19 @@
 
 [data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"] a:focus-visible {
     outline: 2px solid #aaccff;
-    outline-offset: 2px;
+    outline-offset: -2px;
 }
 
 .st-key-dashboard-menu [class*="st-key-menu-"] > [data-testid="stElementContainer"]:has(.dashboard-menu-badge) {
     position: absolute;
-    inset: 0;
+    inset: var(--menu-row-inset) 0;
     pointer-events: none;
 }
 
 .dashboard-menu-badge {
     position: absolute;
     top: 50%;
-    right: 12px;
+    inset-inline-end: var(--menu-badge-end);
     transform: translateY(-50%);
     border-radius: 99px;
     padding: 1px 8px;
@@ -585,10 +611,17 @@
     .dashboard-brand { justify-content: center; padding: 2px 0 16px; }
     .dashboard-brand div, .dashboard-menu-group, .st-key-dashboard-sidebar-footer { display: none; }
     .st-key-dashboard-menu > [data-testid="stLayoutWrapper"] + [data-testid="stLayoutWrapper"] { margin-top: 10px; }
-    [data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"] a,
-    [data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"]:has(.dashboard-menu-badge) a {
+    .st-key-dashboard-menu {
+        --menu-link-height: 46px;
+        --menu-badge-end: 3px;
+    }
+    [data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"] a[data-testid="stPageLink-NavLink"] {
         justify-content: center;
-        padding: 8px;
+        padding-inline: 4px;
+    }
+    [data-testid="stSidebar"] .st-key-dashboard-menu [class*="st-key-menu-"]:has(.dashboard-menu-badge) a[data-testid="stPageLink-NavLink"] {
+        justify-content: flex-start;
+        padding-inline: 4px;
     }
     .st-key-dashboard-menu [class*="st-key-menu-"] a > span:has([data-testid="stMarkdownContainer"]) {
         position: absolute;
@@ -597,7 +630,7 @@
         overflow: hidden;
         clip-path: inset(50%);
     }
-    .dashboard-menu-badge { top: 2px; right: 4px; transform: none; }
+    .st-key-dashboard-menu .dashboard-menu-badge { padding-inline: 4px; }
 }
 
 @media (max-width: 960px) {
