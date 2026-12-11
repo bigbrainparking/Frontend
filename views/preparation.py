@@ -5,6 +5,7 @@ from html import escape
 import streamlit as st
 
 from components.cards import preparation_card, readiness_ring
+from components.icons import icon_image
 from components.layout import DEMO_DATE_KEY
 from components.schematic_map import preparation_map
 from components.status import device_status_label, preparation_badge
@@ -60,10 +61,10 @@ def _detail_metrics(items: tuple[tuple[str, int | None, str], ...]) -> str:
 
 
 def _render_checklist(item: FestivalPreparation, date_key: str, labels: list[str]) -> None:
-    with st.container(key="prep-checklist"):
-        st.subheader("관리 준비 체크리스트")
-        st.caption("체크 변경은 이 시연 세션에만 적용됩니다. 서버에는 저장되지 않습니다.")
-        checks = _checks(item, date_key)
+    checks = _checks(item, date_key)
+    with st.container(key="prep-checklist", gap="xsmall"):
+        ring = readiness_ring(readiness_percent(checks), size=66)
+        st.html(f'<div class="prep-panel-heading"><h2>관리 준비 체크리스트</h2>{ring}</div>')
         if checks is None:
             st.warning("이 축제의 기준일 체크리스트 데이터가 없습니다.")
             return
@@ -73,7 +74,7 @@ def _render_checklist(item: FestivalPreparation, date_key: str, labels: list[str
             ("준비 완료", completed, "개"),
             ("남은 준비", len(checks) - completed, "개"),
         ))
-        st.html(f'<div class="prep-check-summary">{readiness_ring(readiness_percent(checks))}{metrics}</div>')
+        st.html(metrics)
         state_key = (date_key, item.festival["id"])
         for index, (label, checked) in enumerate(zip(labels, checks, strict=True)):
             widget_key = f"prep-check-{date_key}-{item.festival['id']}-{index}"
@@ -90,14 +91,15 @@ def _render_checklist(item: FestivalPreparation, date_key: str, labels: list[str
                     args=(state_key, checks, index, widget_key),
                 )
                 status.caption("완료" if checked else "미완료")
+        st.caption("체크 변경은 이 시연 세션에만 적용됩니다. 서버에는 저장되지 않습니다.")
 
 
 def _render_zones(item: FestivalPreparation, snapshots: dict[str, DeviceSnapshot]) -> None:
-    with st.container(key="prep-zones"):
+    with st.container(key="prep-zones", gap="xsmall"):
         heading = "관리 대상 주차구역"
         if item.zones:
             heading += f" {len(item.zones)}곳"
-        st.subheader(heading)
+        st.html(f'<div class="prep-panel-heading"><h2>{heading}</h2><span class="prep-demo-note">시연용 데이터</span></div>')
         if not item.zones:
             st.warning("이 축제의 주차구역 데이터가 없습니다.")
             return
@@ -105,17 +107,19 @@ def _render_zones(item: FestivalPreparation, snapshots: dict[str, DeviceSnapshot
         for number, row in enumerate(item.zones, 1):
             zone = row.zone
             with st.container(key=f"prep-zone-{row.status}-{zone['id']}", gap="xsmall"):
-                with st.container(horizontal=True, vertical_alignment="center", gap="xsmall"):
-                    st.html(
-                        f'<h3 class="prep-zone-title"><span aria-hidden="true">P</span>'
-                        f'{number}. {escape(zone["name"])}</h3>', width="content",
-                    )
+                identity, state = st.columns([1.6, 1], gap="small", vertical_alignment="center")
+                equipment = f"장비 {len(row.devices)}대 설치됨" if row.devices else "장비 미설치"
+                history = f"{row.past_count}건" if row.past_count is not None else "데이터 미제공"
+                color = "#1F5BFF" if row.status in ("normal", "missing") else "#B26E00"
+                identity.html(
+                    '<div class="prep-zone-identity">'
+                    f'<span class="prep-zone-icon">{icon_image("park", 22, color)}</span>'
+                    f'<div><h3>{number}. {escape(zone["name"])}</h3>'
+                    f'<p>장애인전용 {zone["accessible_spaces"]}면 · {equipment}</p></div></div>'
+                )
+                with state, st.container(key=f"prep-status-{zone['id']}", gap=None):
                     preparation_badge(row.status)
-                st.html(_detail_metrics((
-                    ("장애인전용", zone["accessible_spaces"], "면"),
-                    ("설치 장비", len(row.devices), "대"),
-                    ("지난 회차 위반 의심", row.past_count, "건"),
-                )))
+                    st.caption(f"지난 회차 위반 의심 {history}")
                 if row.devices:
                     with st.expander(f"{zone['name']} 장비 상세"):
                         for device in row.devices:
@@ -128,10 +132,14 @@ def _render_zones(item: FestivalPreparation, snapshots: dict[str, DeviceSnapshot
 
 
 def _render_review(item: FestivalPreparation) -> None:
-    with st.expander("검토용 기능 · 미확정"):
-        st.markdown("**관리 인력 배치**")
+    with st.container(key="prep-review-panel", gap="xsmall"), st.expander("검토용 기능 · 미확정", expanded=True):
+        st.html(
+            f'<h3 class="prep-review-heading">{icon_image("users", 18, "#0E1630")}관리 인력 배치</h3>'
+        )
         st.caption("구역별 현장 확인 인력 배치안을 검토합니다.")
-        st.markdown("**임시 장애인전용 주차구역 확보**")
+        st.html(
+            f'<h3 class="prep-review-heading">{icon_image("park", 18, "#0E1630")}임시 장애인전용 주차구역 확보</h3>'
+        )
         uninstalled = sum(row.status == "uninstalled" for row in item.zones)
         if uninstalled:
             st.caption(f"장비 미설치 구역 {uninstalled}곳 주변의 임시 구역 지정을 검토합니다.")
@@ -155,27 +163,21 @@ def render_preparation(repository: Repository, selected: date) -> None:
     if chosen is None:
         _show_list()
 
-    with st.container(key="preparation-page"):
+    with st.container(key="preparation-page", gap=None):
         if chosen:
-            st.button("사전 준비 목록", icon=":material/arrow_back:", on_click=_show_list)
-            with st.container(
-                key="prep-detail-title", horizontal=True, vertical_alignment="center", gap="small"
-            ):
+            with st.container(key="prep-back", gap=None):
+                st.button("사전 준비 목록", icon=":material/arrow_back:", on_click=_show_list)
+            festival = chosen.festival
+            with st.container(key="prep-detail-title", gap=None):
                 st.html(
-                    f'<p class="prep-dday"><small>시작까지</small>D-{chosen.days_until_start}</p>',
-                    width="content",
+                    '<div class="prep-detail-hero">'
+                    f'<p class="prep-dday"><small>시작까지</small><b>D-{chosen.days_until_start}</b></p>'
+                    f'<div><h1>{escape(festival["name"])}</h1>'
+                    f'<p class="prep-subtitle">{escape(festival["district"])} {escape(festival["venue"])} · '
+                    f'{escape(_period(festival, detailed=True))}</p></div></div>'
                 )
-                with st.container(key="prep-detail-heading", width="content", gap="xsmall"):
-                    st.title(chosen.festival["name"])
-                    festival = chosen.festival
-                    st.html(
-                        '<div class="prep-detail-meta">'
-                        f'<p><strong>장소</strong> {escape(festival["district"])} · {escape(festival["venue"])}</p>'
-                        f'<p><strong>행사 기간</strong> {escape(_period(festival, detailed=True))}</p>'
-                        '</div>'
-                    )
             with st.container(key="prep-detail"):
-                zones, tasks = st.columns([1.18, 1], gap="small")
+                zones, tasks = st.columns([1.15, 1], gap="small")
                 with zones:
                     _render_zones(chosen, {row["device_id"]: row for row in snapshots})
                 with tasks:
@@ -183,19 +185,29 @@ def render_preparation(repository: Repository, selected: date) -> None:
                     _render_review(chosen)
             return
 
-        st.title("사전 준비")
         if not festivals:
+            st.title("사전 준비")
             st.warning("축제 일정 데이터가 없습니다.")
             return
         if not items:
-            st.info("예정된 축제가 없어요. 기준일로부터 45일 안에 시작하는 축제가 없습니다.")
-            st.page_link("views/results.py", label="운영 결과 보기", icon=":material/arrow_forward:")
+            with st.container(key="prep-empty", gap="small"):
+                st.html(
+                    f'<span class="prep-empty-icon">{icon_image("clip", 38, "#2B1600")}</span>'
+                    '<h1>예정된 축제가 없어요</h1>'
+                    '<p>기준일로부터 45일 안에 시작하는 축제가 없습니다.</p>'
+                )
+                st.page_link("views/results.py", label="운영 결과 보기", icon=":material/arrow_forward:")
+                st.caption("상단의 ‘시연 기준일’을 바꾸면 다른 운영 상황을 볼 수 있어요.")
             return
-        st.caption(f"다가오는 축제 {len(items)}개 · 축제를 선택하면 준비할 일을 볼 수 있어요")
-        grid = st.grid(2 if len(items) > 1 else 1, min_column_width=330, gap="small", key="prep-list")
+        st.html(
+            '<div class="prep-list-heading"><div><h1>사전 준비</h1>'
+            f'<p class="prep-subtitle">다가오는 축제 {len(items)}개 · 축제를 누르면 준비할 일을 볼 수 있어요</p>'
+            '</div><span class="prep-demo-note">시연용 데이터</span></div>'
+        )
+        grid = st.grid(2, min_column_width=330, gap=18, key="prep-list")
         for index, item in enumerate(items):
             featured = index == 0
-            with grid.cell(row_span=2 if featured and len(items) > 2 else 1):
+            with grid.cell(row_span=2 if featured else 1):
                 _render_card(item, date_key, featured=featured)
 
 

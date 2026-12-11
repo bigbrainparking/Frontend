@@ -1,10 +1,11 @@
 # 홈과 업무 화면에서 사용하는 요약 카드와 KPI 카드의 표현을 담당합니다.
 from collections.abc import Callable
 from html import escape
+from math import tau
 
 import streamlit as st
 
-from components.icons import icon_image
+from components.icons import icon_image, svg_url
 from components.status import DASHBOARD_STATUSES, metric_value
 from domain.operations import FestivalPreparation
 
@@ -78,11 +79,28 @@ def status_card(code: str, count: int | None, unit: str, page: str) -> None:
         )
 
 
-def readiness_ring(percent: int | None) -> str:
+def readiness_ring(percent: int | None, *, size: int, featured: bool = False) -> str:
     text = "데이터 없음" if percent is None else f"{percent}%"
+    center = size / 2
+    radius = center - 7
+    length = tau * radius
+    ink = "#2B1600" if featured else "#E07E00"
+    fill = "#2B1600" if featured else "#FF9A1F"
+    circle = f'<circle cx="{center}" cy="{center}" r="{radius}"'
+    progress = (
+        f'{circle} stroke="{fill}" stroke-linecap="round" '
+        f'stroke-dasharray="{length * percent / 100} {length}" transform="rotate(-90 {center} {center})"/>'
+        if percent else ""
+    )
+    url = svg_url(
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {size} {size}" fill="none" stroke-width="9">'
+        f'{circle} stroke="{ink}" stroke-opacity=".18"/>{progress}</svg>'
+    )
+    missing = " prep-ring-missing" if percent is None else ""
     return (
-        f'<span class="prep-ring" style="--prep-progress: {percent or 0}%">'
-        f'<span><span>준비율</span><strong>{text}</strong></span></span>'
+        f'<span class="prep-ring{missing}" role="img" aria-label="준비율 {text}" '
+        f'style="--prep-ring-size:{size}px;--prep-ring-ink:{ink};--prep-ring-font:{size * .24}px">'
+        f'<img src="{url}" width="{size}" height="{size}" alt=""><strong aria-hidden="true">{text}</strong></span>'
     )
 
 
@@ -91,42 +109,42 @@ def preparation_card(
     *, featured: bool, on_select: Callable[[str], None],
 ) -> None:
     festival = item.festival
+    devices = sum(len(row.devices) for row in item.zones)
     installed = (
-        f"{item.installed_zones}/{len(item.zones)}"
+        f"{item.installed_zones}/{len(item.zones)} · {devices}대"
         if item.installed_zones is not None else None
     )
     metrics = (
-        ("관리 구역", len(item.zones) if item.zones else None, "곳", False),
-        ("장비 설치", installed, "곳", False),
-        ("점검 필요", item.zones_needing_checks, "곳", bool(item.zones_needing_checks)),
-        ("지난 회차 위반 의심", item.past_count, "건", False),
+        ("park", "관리 구역", len(item.zones) if item.zones else None, False),
+        ("device", "장비 설치", installed, False),
+        ("alert", "점검 필요", item.zones_needing_checks, bool(item.zones_needing_checks)),
+        ("stats", "지난 회차 위반 의심", item.past_count, False),
     )
+    ink = "#2B1600" if featured else "#0E1630"
     metric_cards = []
-    for label, value, unit, warning in metrics:
+    for icon, label, value, warning in metrics:
         style = " prep-metric-warning" if warning else ""
-        number = (
-            '<dd class="prep-metric-missing">데이터 없음</dd>' if value is None
-            else f'<dd>{value}<small>{unit}</small></dd>'
+        number = escape(str(value)) if value is not None else "데이터 없음"
+        metric_cards.append(
+            f'<div class="prep-metric{style}"><dt>{icon_image(icon, 16, "#B0141B" if warning else ink)}'
+            f'{label}</dt><dd>{number}</dd></div>'
         )
-        metric_cards.append(f'<div class="prep-metric{style}"><dt>{label}</dt>{number}</div>')
     featured_key = "featured-" if featured else ""
-    heading = "가장 가까운 축제" if featured else "시작까지"
-    with st.container(key=f"prep-card-{featured_key}{festival['id']}", height="stretch", gap="small"):
+    action = "준비할 일 보기"
+    with st.container(key=f"prep-card-{featured_key}{festival['id']}", height="stretch", gap=None):
         st.html(
             '<div class="prep-card-content"><div class="prep-card-top">'
-            f'<p class="prep-dday"><small>{heading}</small>D-{item.days_until_start}</p>'
-            f'{readiness_ring(percent)}</div>'
-            '<div class="prep-card-identity">'
+            f'<p class="prep-dday"><small>시작까지</small><b>D-{item.days_until_start}</b></p>'
+            f'{readiness_ring(percent, size=110 if featured else 80, featured=featured)}</div>'
             f'<h2 class="prep-card-title">{escape(festival["name"])}</h2>'
-            f'<p class="prep-card-meta">{escape(festival["district"])} · {escape(festival["venue"])}</p>'
-            f'<p class="prep-card-period">행사 기간 {escape(period)}</p></div>'
-            f'<dl class="prep-metrics">{"".join(metric_cards)}</dl></div>'
+            f'<p class="prep-card-meta">{icon_image("pin", 16, "#5A3300" if featured else "#596379")}'
+            f'<span>{escape(festival["district"])} {escape(festival["venue"])} · {escape(period)}</span></p>'
+            f'<dl class="prep-metrics">{"".join(metric_cards)}</dl>'
+            f'<div class="prep-card-action" aria-hidden="true">{action}{icon_image("arrow", 18, ink)}</div></div>'
         )
         st.button(
-            "준비할 일 보기",
+            f"{action} · {festival['name']}",
             key=f"prep-open-{festival['id']}",
-            icon=":material/arrow_forward:",
-            help=festival["name"],
             on_click=on_select,
             args=(festival["id"],),
             width="stretch",

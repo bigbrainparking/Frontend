@@ -210,7 +210,7 @@ def preparation_map(item: FestivalPreparation, snapshots: dict[str, DeviceSnapsh
         st.image(
             _map_svg(
                 [(item.festival, "up")], [(row.zone, row.devices, "prep") for row in item.zones],
-                snapshots, _focus(item.festival), interactive=False,
+                snapshots, _focus(item.festival, 330, 238), interactive=False,
                 zone_numbers={row.zone["id"]: index for index, row in enumerate(item.zones, 1)},
             ),
             width="stretch", caption=MAP_CAPTION,
