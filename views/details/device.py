@@ -15,10 +15,13 @@ def render_device_detail(
     status = snapshot["status"] if snapshot else None
     if map_style:
         with st.container(key="mgmt-device-heading", gap=None):
-            title, badge = st.columns([3, 1.65], gap="xsmall", vertical_alignment="center")
-            title.html(f'<h2 class="management-section-title">{escape(device["id"])}</h2>')
-            with badge:
-                device_status_badge(status)
+            zone_name = zone["name"] if zone else "구역 정보 없음"
+            st.html(
+                '<div class="mgmt-panel-title">'
+                f'<h2>{escape(device["id"])}</h2><p>{escape(device["device_type"])} · '
+                f'{escape(zone_name)}</p></div>'
+            )
+            device_status_badge(status)
     elif equipment_style:
         with st.container(key="equipment-device-heading", gap=None):
             title, badge = st.columns([1, 1], gap="xsmall", vertical_alignment="center")
@@ -36,10 +39,9 @@ def render_device_detail(
         ("설치일", device["installed_on"]), ("마지막 데이터 수신", last_device_received(snapshot)),
     )
     if map_style:
-        icon = "◉" if device["device_type"] == "AI 카메라" else "⌁"
-        st.html(f'<p class="mgmt-card-label">{icon} {escape(device["device_type"])} · 시연용 장비</p>'
-                '<dl class="mgmt-device-info">'
-                + "".join(f"<div><dt>{label}</dt><dd>{escape(value)}</dd></div>" for label, value in items)
+        st.html('<dl class="mgmt-device-info">'
+                + "".join(f"<div><dt>{label}</dt><dd>{escape(value)}</dd></div>"
+                          for label, value in (items[3], items[1], items[0], items[2]))
                 + "</dl>")
     elif equipment_style:
         missing = "데이터 미제공"

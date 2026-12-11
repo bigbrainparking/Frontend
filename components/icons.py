@@ -7,6 +7,7 @@ ICON_PATHS = {
     "clip": '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 13l2 2 4-4"/>',
     "radar": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/>',
     "map": '<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+    "layers": '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
     "result": '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9.5 17v-3M12.5 17v-6M15.5 17v-2"/>',
     "device": '<path d="M3 7h11l3 3v4l-3 3H3z"/><path d="M17 10.5l4-2v7l-4-2"/><circle cx="8.5" cy="12" r="2"/>',
     "stats": '<path d="M4 20V11M10 20V5M16 20v-6M2 20h20"/>',

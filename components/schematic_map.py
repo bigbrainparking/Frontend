@@ -31,7 +31,7 @@ DISTRICT_LABELS = (
     ("광산구", 170, 250), ("북구", 760, 140), ("서구", 520, 400),
     ("동구", 640, 330), ("남구", 580, 620),
 )
-FIELD_DISTRICT_FILLS = ("#e3ebf8", "#e8eef9", "#dfe8f6", "#e5ecfa", "#e1e9f7")
+DISTRICT_FILLS = ("#e3ebf8", "#e8eef9", "#dfe8f6", "#e5ecfa", "#e1e9f7")
 
 MAP_CAPTION = "시연용 지도 · 실제 위치와 축척은 다릅니다."
 FIELD_MARKERS = {
@@ -41,6 +41,11 @@ FIELD_MARKERS = {
     "unknown": ("#8a94a6", "?", "#4a5468"),
 }
 FIELD_MARKER_SCALE = 300 / 800 * 1.3
+MANAGEMENT_MARKERS = {
+    **FIELD_MARKERS,
+    "prep": ("#ff9a1f", "", "#844500"),
+    "ended": ("#6b7a99", "", "#3f4a64"),
+}
 MapZone = tuple[ParkingZone, list[Device], str]
 Box = tuple[int, int, int, int]
 MapSelection = tuple[str, str]
@@ -90,6 +95,15 @@ _interactive_map = st.components.v2.component(
     .map-field [data-zone-id]:focus-visible .zone-keyboard-ring { visibility: visible; }
     .map-field [data-zone-id]:focus-visible .zone-outline { stroke-dasharray: none; }
     .map-management [data-marker-kind]:focus { outline: none; }
+    .map-surface > .map-management {
+        height: var(--mgmt-map-height, auto);
+        border-radius: 22px;
+    }
+    .map-management [data-marker-kind][aria-pressed="true"] .zone-outline {
+        stroke: #0e1630;
+        stroke-dasharray: 3 2;
+    }
+    .map-management .management-urgent-ring { pointer-events: none; opacity: .14; }
     .map-management :is(.zone-halo, .zone-keyboard-ring) { visibility: hidden; pointer-events: none; }
     .map-management [aria-pressed="true"] .zone-halo,
     .map-management [data-marker-kind]:focus-visible .zone-keyboard-ring { visibility: visible; }
@@ -97,8 +111,8 @@ _interactive_map = st.components.v2.component(
     .map-surface:has(.map-management) { position: relative; }
     .map-marker-name {
         position: absolute;
-        inset-block-start: .45rem;
-        inset-inline-start: .45rem;
+        inset-block-start: 52px;
+        inset-inline-start: 14px;
         max-width: calc(100% - .9rem);
         padding: .26rem .55rem;
         border-radius: .45rem;
@@ -295,7 +309,7 @@ def interactive_schematic(
         on_zone_change=handle_click, height="content", width="stretch",
         **({"on_entity_change": handle_entity} if on_entity else {}),
     )
-    if not field_style:
+    if not field_style and on_entity is None:
         st.caption(MAP_CAPTION)
 
 
@@ -314,28 +328,32 @@ def _map_svg(
     show_zone_names: bool = False,
 ) -> str:
     x, y, width, height = viewport
+    management_scale = width / 800 * (.72 if width == 960 else 1.15) if entity_markers else None
+    styled_scale = FIELD_MARKER_SCALE if field_style else management_scale
     visible = layers if layers is not None else {"zone", "venue", "device"}
     venues = venues if "venue" in visible else []
     shapes = (
         "".join(
             f'<polygon points="{shape}" fill="{fill}"/>'
-            for shape, fill in zip(DISTRICT_SHAPES, FIELD_DISTRICT_FILLS, strict=True)
+            for shape, fill in zip(DISTRICT_SHAPES, DISTRICT_FILLS, strict=True)
         )
-        if field_style else "".join(f'<polygon points="{shape}"/>' for shape in DISTRICT_SHAPES)
+        if field_style or entity_markers else "".join(f'<polygon points="{shape}"/>' for shape in DISTRICT_SHAPES)
     )
     rivers = (
         "".join(
-            f'<path d="{path}" stroke-width="{stroke * FIELD_MARKER_SCALE}"/>'
+            f'<path d="{path}" stroke-width="{stroke * styled_scale}"/>'
             for path, stroke in zip(RIVERS, (16, 8), strict=True)
         )
-        if field_style else "".join(f'<path d="{path}"/>' for path in RIVERS)
+        if styled_scale is not None else "".join(f'<path d="{path}"/>' for path in RIVERS)
     )
     roads = "".join(f'<path d="{path}"/>' for path in ROADS)
-    boundary_style = f'stroke-width="{4 * FIELD_MARKER_SCALE}" stroke-linejoin="round"' if field_style else 'stroke-width="3"'
-    road_style = f'stroke-width="{7 * FIELD_MARKER_SCALE}" stroke-linecap="round" opacity=".85"' if field_style else 'stroke-width="5"'
+    boundary_style = f'stroke-width="{4 * styled_scale}" stroke-linejoin="round"' if styled_scale is not None else 'stroke-width="3"'
+    road_style = f'stroke-width="{7 * styled_scale}" stroke-linecap="round" opacity=".85"' if styled_scale is not None else 'stroke-width="5"'
+    district_anchor = ' text-anchor="middle"' if entity_markers else ""
     districts = (
         "".join(
-            f'<text x="{dx}" y="{dy}" fill="#526884" font-size="19" font-weight="700">{name}</text>'
+            f'<text x="{dx}" y="{dy}" fill="{("#7887a6" if entity_markers else "#526884")}" '
+            f'font-size="19" font-weight="{800 if entity_markers else 700}"{district_anchor}>{name}</text>'
             for name, dx, dy in DISTRICT_LABELS
         )
         if width == 960 else ""
@@ -368,8 +386,11 @@ def _map_svg(
         attributes, outline, leader, label = "", "", "", ""
         if interactive:
             attributes = _marker_attributes("zone", zone["id"], title, selected)
-            if entity_markers:
-                outline = _management_rings(16)
+            if management_scale is not None:
+                outline = (
+                    '<circle class="management-urgent-ring" r="25" fill="#e0343a"/>'
+                    if zone_status == "urgent" else ""
+                ) + _management_rings(16)
             elif field_style:
                 outline = (
                     '<circle class="zone-halo" r="19" fill="#1f5bff" fill-opacity=".16"/>'
@@ -390,8 +411,9 @@ def _map_svg(
         if "zone" in visible:
             radius = 13 if number is not None else 11
             pin = (
-                _field_parking_pin(zone_status)
-                if field_style else
+                _parking_pin(zone_status, FIELD_MARKER_SCALE)
+                if field_style else _parking_pin(zone_status, management_scale, management=True)
+                if management_scale is not None else
                 f'<rect x="{-radius}" y="{-radius}" width="{2 * radius}" height="{2 * radius}" rx="6" fill="{color}" stroke="#fff" stroke-width="2"/>'
                 f'<text y="4" text-anchor="middle" fill="{foreground}" font-size="12" font-weight="bold">{marker}</text>'
             )
@@ -408,8 +430,8 @@ def _map_svg(
             attrs = _marker_attributes("device", device["id"], title, selected) if entity_markers else ""
             ring = _management_rings(9) if entity_markers else ""
             pin = (
-                f'<circle r="7" fill="#0e1630" stroke="{color}" stroke-width="3.5" transform="scale({FIELD_MARKER_SCALE})"/>'
-                if field_style else f'<circle r="5" fill="#0e1630" stroke="{color}" stroke-width="2"/>'
+                f'<circle r="7" fill="#0e1630" stroke="{color}" stroke-width="3.5" transform="scale({styled_scale})"/>'
+                if styled_scale is not None else f'<circle r="5" fill="#0e1630" stroke="{color}" stroke-width="2"/>'
             )
             device_markers.append(
                 f'<g transform="translate({device["map_x"]} {device["map_y"]})"{attrs}>'
@@ -431,20 +453,24 @@ def _map_svg(
         f'<g fill="none" stroke="#fff" {road_style}>{roads}</g>'
         f'{districts}'
         f'{"".join(device_markers)}{"".join(zone_markers)}'
-        f'{"".join(_venue_marker(f, status, selected, entity_markers, field_style=field_style) for f, status in venues)}'
+        f'{"".join(_venue_marker(f, status, selected, entity_markers, field_style=field_style, management_scale=management_scale) for f, status in venues)}'
         '</svg>'
     )
 
 
-def _field_parking_pin(status: str) -> str:
-    color, symbol, symbol_color = FIELD_MARKERS[status]
-    ink = "#2b1600" if status == "prog" else "#fff"
+def _parking_pin(status: str, scale: float, *, management: bool = False) -> str:
+    color, symbol, symbol_color = (MANAGEMENT_MARKERS if management else FIELD_MARKERS)[status]
+    ink = "#2b1600" if status in ("prog", "prep") else "#fff"
+    indicator = (
+        f'<circle cx="14" cy="-14" r="8" fill="#fff" stroke="{color}" stroke-width="2"/>'
+        f'<text x="14" y="-10" text-anchor="middle" fill="{symbol_color}" font-size="11" font-weight="900">{symbol}</text>'
+        if symbol else ""
+    )
     return (
-        f'<g transform="scale({FIELD_MARKER_SCALE})">'
+        f'<g transform="scale({scale})">'
         f'<rect x="-14" y="-14" width="28" height="28" rx="8" fill="{color}" stroke="#fff" stroke-width="3"/>'
         f'<text y="5.5" text-anchor="middle" fill="{ink}" font-size="16" font-weight="800">P</text>'
-        f'<circle cx="14" cy="-14" r="8" fill="#fff" stroke="{color}" stroke-width="2"/>'
-        f'<text x="14" y="-10" text-anchor="middle" fill="{symbol_color}" font-size="11" font-weight="900">{symbol}</text></g>'
+        f'{indicator}</g>'
     )
 
 
@@ -472,6 +498,7 @@ def _marker_attributes(kind: str, identifier: str, title: str, selected: MapSele
 def _venue_marker(
     festival: Festival, status: str, selected: MapSelection | None, clickable: bool, *,
     field_style: bool = False,
+    management_scale: float | None = None,
 ) -> str:
     title = escape(f'{festival["name"]} 행사장')
     attrs = _marker_attributes("venue", festival["id"], title, selected) if clickable else ""
@@ -485,6 +512,14 @@ def _venue_marker(
             '<path d="M-5 9V-9h11l-2.5 4 2.5 4H-5" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'
             '<text y="37" text-anchor="middle" fill="#0e1630" font-size="14" font-weight="800" '
             'stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">행사장</text></g>'
+        )
+    if management_scale is not None:
+        return (
+            f'<g transform="translate({festival["map_x"]} {festival["map_y"]})"{attrs}>{ring}'
+            f'<g transform="scale({management_scale})"><circle r="19" fill="{color}" stroke="#fff" stroke-width="3.5"/>'
+            '<path d="M-5 9V-9h11l-2.5 4 2.5 4H-5" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'
+            f'<text y="37" text-anchor="middle" fill="#0e1630" font-size="14" font-weight="800" '
+            f'stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{label}</text></g></g>'
         )
     return (
         f'<g transform="translate({festival["map_x"]} {festival["map_y"]})"{attrs}>'
