@@ -12,4 +12,4 @@ def home() -> None:
     render_dashboard(get_repository(), st.session_state[DEMO_DATE_KEY])
 
 
-render_layout(get_repository(), home).run()
+render_layout(get_repository(), home)

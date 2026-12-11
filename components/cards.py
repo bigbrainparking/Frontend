@@ -4,6 +4,7 @@ from html import escape
 
 import streamlit as st
 
+from components.icons import icon_image
 from components.status import DASHBOARD_STATUSES, metric_value
 from domain.operations import FestivalPreparation
 
@@ -27,39 +28,47 @@ def stage_card(
     *,
     summary: str = "",
     note: str = "",
-    note_detail: str = "",
+    days_until_start: int | None = None,
     events: tuple[tuple[str, str], ...] = (),
     extra_events: int = 0,
 ) -> None:
-    with st.container(key=f"home-stage-{key}"):
+    icon, ghost, ink = {
+        "prep": ("clip", "clip", "#2B1600"),
+        "field": ("flag", "radar", "#FFFFFF"),
+        "results": ("result", "result", "#FFFFFF"),
+    }[key]
+    with st.container(key=f"home-stage-{key}", gap=None):
         rows = "".join(
             f"<li><strong>{escape(name)}</strong><span>{escape(period)}</span></li>"
             for name, period in events
         )
-        event_list = f'<ul class="home-events">{rows}</ul>' if rows else ""
-        more = f'<p class="home-stage-note">외 {extra_events}개</p>' if extra_events else ""
-        headline = f'<p class="home-stage-summary">{escape(summary)}</p>' if summary else ""
+        more = f'<li class="home-events-more">외 {extra_events}개</li>' if extra_events else ""
+        event_list = f'<ul class="home-events">{rows}{more}</ul>' if rows else ""
+        dday = f' <span class="home-stage-dday">D-{days_until_start}</span>' if days_until_start is not None else ""
+        headline = f'<p class="home-stage-summary">{escape(summary)}{dday}</p>' if summary else ""
         supporting = f'<p class="home-stage-note">{escape(note)}</p>' if note else ""
-        detail = f'<p class="home-stage-note home-stage-note-detail">{escape(note_detail)}</p>' if note_detail else ""
         st.html(
-            f'<div class="home-stage-content"><h2 class="home-stage-title">{escape(title)}</h2>'
+            '<div class="home-stage-content">'
+            f'{icon_image(ghost, 230, ink, stroke="1.3", css_class="home-stage-ghost")}'
+            f'<h2 class="home-stage-title"><span>{icon_image(icon, 26, ink)}</span>{escape(title)}</h2>'
             f'<p class="home-stage-value">{metric_value(count)}<small>{escape(unit)}</small></p>'
-            f'<div class="home-stage-details">{headline}{supporting}{detail}{event_list}{more}</div></div>'
+            f'{headline}{supporting}{event_list}'
+            f'<div class="home-stage-action" aria-hidden="true">{escape(action)}{icon_image("arrow", 20, ink)}</div>'
+            '</div>'
         )
-        st.page_link(page, label=action, icon=":material/arrow_forward:", width="stretch")
+        st.page_link(page, label=action, width="stretch")
 
 
 def status_card(code: str, count: int | None, unit: str, page: str) -> None:
     status = DASHBOARD_STATUSES[code]
-    suffix = escape(unit) if count is not None else "데이터 없음"
+    icon = {"done": "check", "prog": "clock", "warn": "alert", "unk": "help"}[code]
+    label = status.label if count is not None else f"{status.label} · 데이터 없음"
     with st.container(key=f"home-metric-{code}", gap=None):
         st.html(
-            '<div class="home-metric-content"><div class="home-metric-heading">'
-            f'<h2 class="home-metric-title">{escape(status.label)}</h2>'
-            f'<span class="home-metric-icon" aria-hidden="true">{escape(status.symbol)}</span>'
-            '</div><div class="home-metric-bottom">'
-            f'<p class="home-metric-value">{metric_value(count)}<small>{suffix}</small></p>'
-            '<span class="home-metric-arrow" aria-hidden="true">→</span></div></div>'
+            '<div class="home-metric-content">'
+            f'<span class="home-metric-icon">{icon_image(icon, 22, "#FFFFFF")}</span>'
+            f'<div><b>{metric_value(count)}</b><span>{escape(label)}</span></div>'
+            f'{icon_image("arrow", 18, "#B3BBCC")}</div>'
         )
         st.page_link(
             page,
