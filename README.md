@@ -2,15 +2,51 @@
 
 광주시 축제 운영 담당 공무원을 위한 장애인전용 주차구역 관리 Streamlit 프론트엔드입니다. 홈에서 기준일별 운영 요약을 보고, 사전 준비·현장 관리·관리 지도·운영 결과·장비 현황·전체 통계에서 관련 정보를 조회할 수 있습니다. 체크리스트, 탐지 확인·메모, 보고서 열람 변경은 현재 시연 세션에 유지됩니다.
 
-## 로컬 실행
+## 구현 범위와 데이터 저장
 
-Windows PowerShell에서 저장소 루트로 이동한 뒤 기존 가상환경의 Python으로 실행합니다. 기준 환경은 Python 3.14.5와 Streamlit 1.68.0입니다.
+ADM-01~08의 주요 화면과 위반 의심 상세 조회·처리를 구현했습니다. 현재는 `mocks/`의 JSON 파일로 독립 실행하며 실제 백엔드 API와 AI 모델은 아직 연결하지 않았습니다. 체험 중 변경한 내용은 원본 JSON이나 서버에 저장되지 않습니다. 다른 사용자와 공유되지 않으며 세션이 종료되면 사라집니다.
+
+## 설치 및 로컬 실행
+
+Git과 Python을 먼저 설치하세요. Windows에서 검증한 실행 환경은 Python 3.14.5와 Streamlit 1.68.0입니다. Streamlit은 `requirements.txt`에 포함되어 있습니다.
+
+### 저장소 내려받기 (공통)
+
+```sh
+git clone https://github.com/bigbrainparking/Frontend.git
+cd Frontend
+```
+
+이후 명령은 `app.py`가 있는 프로젝트 폴더에서 실행합니다. 가상환경의 Python을 직접 호출하므로 별도로 활성화할 필요가 없습니다.
+
+### Windows PowerShell (실행 확인)
+
+처음 설치할 때 가상환경을 만들고 패키지를 설치합니다.
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+설치가 끝났거나 기존 가상환경이 준비되어 있으면 다음 명령으로 실행합니다.
 
 ```powershell
 .\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-브라우저에서 [http://localhost:8501](http://localhost:8501)을 열면 홈 대시보드와 사이드바가 표시됩니다. 상단의 시연 기준일에서 프리셋이나 직접 날짜를 선택할 수 있습니다. 종료하려면 PowerShell에서 `Ctrl+C`를 누릅니다.
+### Ubuntu/Linux (미검증)
+
+아래는 Python 3.14와 `venv`를 사용할 수 있는 환경을 가정한 예시입니다. Linux에서 패키지 설치와 앱 실행은 아직 검증하지 않았습니다.
+
+```bash
+python3.14 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
+./.venv/bin/python -m streamlit run app.py
+```
+
+### 접속 및 종료
+
+브라우저에서 [http://localhost:8501](http://localhost:8501)을 열면 홈 대시보드와 사이드바가 표시됩니다. 상단의 시연 기준일에서 프리셋이나 직접 날짜를 선택할 수 있습니다. 종료하려면 실행 중인 터미널에서 `Ctrl+C`를 누릅니다.
 
 ## 프로젝트 구조
 

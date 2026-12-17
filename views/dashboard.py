@@ -48,7 +48,7 @@ def render_dashboard(repository: Repository, selected: date) -> None:
                     summary = "가장 가까운 행사까지"
                     count = dashboard.zones_needing_checks
                     checks = f"{count}곳" if count is not None else "데이터 없음"
-                    note = f"{next_event['short_name']} · 점검 필요 구역 {checks}"
+                    note = f"{next_event['short_name']} · 전체 점검 필요 구역 {checks}"
                 stage_card(
                     "prep", "사전 준비", len(dashboard.upcoming), "개 행사",
                     "views/preparation.py", "준비할 일 보기",
