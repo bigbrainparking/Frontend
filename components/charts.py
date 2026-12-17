@@ -5,6 +5,8 @@ from html import escape
 import altair as alt
 import streamlit as st
 
+from components.icons import icon_image
+
 
 def _chart_style(chart: alt.Chart | alt.LayerChart) -> alt.Chart | alt.LayerChart:
     return chart.configure_axis(
@@ -13,63 +15,67 @@ def _chart_style(chart: alt.Chart | alt.LayerChart) -> alt.Chart | alt.LayerChar
     ).configure_legend(labelFontSize=12, labelColor="#0e1630").configure_view(stroke=None)
 
 
-def render_count_bars(
-    items: Sequence[tuple[str, int | None]], *, category: str, horizontal: bool = False,
-    color: str = "#0c9467", height: int | None = None,
-) -> None:
-    if not any(count is not None for _, count in items):
-        st.caption("표시할 집계 데이터가 없습니다.")
-        return
-    labels = [label for label, _ in items]
-    chart = alt.Chart(alt.Data(values=[{"항목": label, "탐지 건수": count} for label, count in items]))
-    label_axis = alt.Axis(
-        labelLimit=210, labelAngle=0 if horizontal or len(labels) <= 6 else -35,
-        labelOverlap=False if horizontal else "greedy",
-    )
-    count_axis = alt.Axis(tickMinStep=1)
-    if horizontal:
-        chart = chart.encode(
-            x=alt.X("탐지 건수:Q", axis=count_axis),
-            y=alt.Y("항목:N", title=category, sort=labels, axis=label_axis),
-        )
-    else:
-        chart = chart.encode(
-            x=alt.X("항목:N", title=category, sort=labels, axis=label_axis),
-            y=alt.Y("탐지 건수:Q", axis=count_axis),
-        )
-    st.altair_chart(
-        _chart_style(chart.mark_bar(color=color).encode(
-            tooltip=[alt.Tooltip("항목:N", title=category), "탐지 건수:Q"]
-        )),
-        width="stretch", height=height if height is not None else (max(150, len(items) * 30) if horizontal else 205),
-    )
+def _stat_tip(label: str, count: int | None) -> str:
+    value = f"{count:,}건" if count is not None else "데이터 없음"
+    return f'tabindex="0" role="img" aria-label="{escape(label)} · {value}"'
 
 
-def render_status_stack(items: Sequence[tuple[str, int, str]]) -> None:
-    """확인 상태를 원본처럼 누적 막대와 건수로 비교합니다."""
+def statistics_columns(items: Sequence[tuple[str, int | None]], *, weekly: bool) -> str:
+    """원본의 첫 최댓값 강조 및 주간 수치 표시 규칙을 적용합니다."""
+    if not any(value is not None for _, value in items):
+        return '<div class="stats-empty">표시할 집계 데이터가 없습니다.</div>'
+    peak = max(value for _, value in items if value is not None)
+    first = next((i for i, (_, v) in enumerate(items) if peak and v == peak), None)
+    columns = []
+    for i, (label, value) in enumerate(items):
+        tick = label if weekly else str(int(label.removesuffix("시")))
+        tip = _stat_tip(f"{label} 주간" if weekly else label, value)
+        height = max(2, 100 * value / peak) if value else 0
+        marker = " stats-peak" if i == first else ""
+        number = ""
+        if value is None:
+            number = "—"
+        elif value and (i == first or (weekly and len(items) <= 8)):
+            number = f"{value:,}"
+        columns.append(
+            f'<div class="stats-col{marker}" {tip}>'
+            f'<div><i style="height:{height:.3f}%"><b>{number}</b></i></div>'
+            f'<span>{escape(tick)}</span></div>'
+        )
+    return f'<div class="stats-columns">{"".join(columns)}</div>'
+
+
+def statistics_rows(items: Sequence[tuple[str, int | None]]) -> str:
     if not items:
-        st.caption("표시할 확인 상태 집계가 없습니다.")
-        return
-    names = [label for label, _, _ in items]
-    colors = [color for _, _, color in items]
-    if any(count for _, count, _ in items):
-        chart = alt.Chart(alt.Data(values=[
-            {"상태": label, "건수": count, "순서": index}
-            for index, (label, count, _) in enumerate(items)
-        ])).mark_bar(size=24).encode(
-            x=alt.X("건수:Q", stack="zero", title="건수(건)", axis=alt.Axis(tickMinStep=1)),
-            color=alt.Color(
-                "상태:N", scale=alt.Scale(domain=names, range=colors),
-                legend=alt.Legend(title=None, orient="bottom"),
-            ),
-            order=alt.Order("순서:Q"),
-            tooltip=["상태:N", "건수:Q"],
+        return '<div class="stats-empty">표시할 데이터가 없어요</div>'
+    peak = max((value for _, value in items if value is not None), default=0)
+    rows = []
+    for label, count in items:
+        width = 100 * (count or 0) / (peak or 1)
+        value = f"{count:,}" if count is not None else "—"
+        rows.append(
+            f'<div class="stats-row" {_stat_tip(label, count)}><span>{escape(label)}</span>'
+            f'<div><i style="width:{width:.3f}%"></i></div><b>{value}</b></div>'
         )
-        st.altair_chart(_chart_style(chart), width="stretch", height=45)
-    for column, (label, count, _) in zip(st.columns(len(items), gap="small"), items, strict=True):
-        with column, st.container(gap=None):
-            st.markdown(f"**{count}건**")
-            st.caption(label)
+    return f'<div class="stats-rows">{"".join(rows)}</div>'
+
+
+def statistics_stack(items: Sequence[tuple[str, int, str]]) -> str:
+    if not items:
+        return '<div class="stats-empty">표시할 확인 상태 집계가 없습니다.</div>'
+    total = sum(count for _, count, _ in items)
+    bars, rows = [], []
+    for (label, count, color), icon in zip(items, ("check", "clock", "alert"), strict=True):
+        tip = _stat_tip(label, count)
+        percent = (200 * count + total) // (2 * total) if total else 0
+        if count:
+            bars.append(f'<i style="flex:{count};background:{color}" {tip}></i>')
+        rows.append(
+            f'<div class="stats-status" {tip}><span style="background:{color}">'
+            f'{icon_image(icon, 13, "#fff")}</span>{escape(label)}'
+            f'<b>{count:,}건</b><em>{percent}%</em></div>'
+        )
+    return f'<div class="stats-stack">{"".join(bars)}</div>{"".join(rows)}'
 
 
 def render_report_bars(

@@ -1,9 +1,11 @@
 # 기간, 지역, 행사별 통계 화면을 담당합니다.
 from datetime import date
+from html import escape
 
 import streamlit as st
 
-from components.charts import render_count_bars, render_status_stack
+from components.charts import statistics_columns, statistics_rows, statistics_stack
+from components.icons import icon_image
 from components.layout import DEMO_DATE_KEY
 from data.provider import get_repository
 from data.repository import Repository
@@ -12,30 +14,33 @@ from domain.reporting import StatisticsSummary, build_statistics, statistics_sta
 
 ALL = "all"
 PERIODS = {"4w": "최근 4주", "12w": "최근 12주", "season": "축제 시즌 전체 (9월~)"}
-BLUE = "#1f5bff"
-
-
-def _format_count(count: int | None) -> str:
-    return f"{count:,}건" if count is not None else "—"
 
 
 def _render_indicators(summary: StatisticsSummary) -> None:
     totals = summary.totals
     items = (
-        ("total", "누적 위반 의심", totals.total if totals else None),
-        ("done", "확인 완료", totals.completed if totals else None),
-        ("pending", "미확인 · 확인 중", totals.unreviewed + totals.in_progress if totals else None),
+        ("total", "누적 위반 의심", totals.total if totals else None, ""),
+        ("done", "확인 완료", totals.completed if totals else None, "check"),
+        ("pending", "미확인 · 확인 중", totals.unreviewed + totals.in_progress if totals else None, "alert"),
     )
-    with st.container(key="statistics-kpis"):
-        for column, (code, label, count) in zip(st.columns(3, gap="small"), items, strict=True):
-            with column, st.container(key=f"statistics-kpi-{code}", gap=None):
-                st.metric(label, _format_count(count))
-                if code == "done":
-                    rate = summary.review_percent
-                    st.caption(f"확인율 {rate}%" if rate is not None else "확인율 데이터 없음")
+    tiles = []
+    for code, label, count, icon in items:
+        symbol = icon_image(icon, 16, "#596379") if icon else ""
+        number = f"{count:,}<small>건</small>" if count is not None else "—"
+        note = ""
+        if code == "done":
+            rate = summary.review_percent
+            note = f"확인율 {rate}%" if rate is not None else "확인율 데이터 없음"
+        elif code == "total" and count == 0:
+            note = "선택한 조건에 해당하는 기록이 없어요"
+        tiles.append(
+            f'<div class="stats-{code}"><span>{symbol}{label}</span>'
+            f'<strong>{number}</strong>{note}</div>'
+        )
+    st.html(f'<div class="stats-tiles">{"".join(tiles)}</div>')
 
 
-def _render_breakdowns(summary: StatisticsSummary) -> None:
+def _render_breakdowns(summary: StatisticsSummary, reference_time: str) -> None:
     weeks = [(f"{day.month}.{day.day}", count) for day, count in summary.weeks]
     hourly = [
         (f"{hour:02d}시", summary.hourly_counts[hour - 9] if summary.hourly_counts is not None else None)
@@ -47,29 +52,24 @@ def _render_breakdowns(summary: StatisticsSummary) -> None:
         ("확인 중", totals.in_progress, "#d98a00"),
         ("미확인", totals.unreviewed, "#e0343a"),
     ) if totals else ()
-    with st.container(key="statistics-chart-grid"):
-        trend, review = st.columns([2, 1], gap="small")
-        with trend, st.container(key="statistics-panel-weeks"):
-            st.subheader("기간별 위반 의심 탐지 (주 단위)")
-            st.caption("선택한 기간의 시작일부터 7일 단위 · 건")
-            render_count_bars(weeks, category="주 시작일", color=BLUE, height=165)
-        with review, st.container(key="statistics-panel-review"):
-            st.subheader("확인 및 처리 현황")
-            st.caption("담당자 확인 상태 · 건")
-            render_status_stack(statuses)
-        area, event, hour = st.columns(3, gap="small")
-        panels = (
-            (area, "district", "지역별 탐지", summary.districts, "지역", True),
-            (event, "event", "행사별 탐지 비교", summary.festivals, "행사", True),
-            (hour, "hour", "시간대별 탐지", hourly, "시각", False),
-        )
-        for column, key, title, values, category, horizontal in panels:
-            with column, st.container(key=f"statistics-panel-{key}"):
-                st.subheader(title)
-                render_count_bars(values, category=category, horizontal=horizontal, color=BLUE,
-                                  height=None if horizontal else 165)
+    panels = (
+        ("weeks", "기간별 위반 의심 탐지 (주 단위)", statistics_columns(weeks, weekly=True)),
+        ("review", "확인 및 처리 현황", statistics_stack(statuses)),
+        ("district", "지역별 탐지", statistics_rows(summary.districts)),
+        ("event", "행사별 탐지 비교", statistics_rows(summary.festivals)),
+        ("hour", "시간대별 탐지", statistics_columns(hourly, weekly=False)),
+    )
+    cards = "".join(
+        f'<section class="stats-{key}"><h2>{title}</h2>{content}</section>'
+        for key, title, content in panels
+    )
+    st.html(f'<div class="stats-grid">{cards}</div>')
 
     with st.expander("통계 데이터 표"):
+        st.caption(
+            f"기준일 이전은 일별 운영 집계, 기준일은 {reference_time}까지의 상세 탐지 기록과 "
+            "현재 세션의 담당자 확인 상태를 사용합니다. 주간 탐지는 조회 시작일부터 7일 단위입니다."
+        )
         rows = [
             ("주간 탐지", [(day.isoformat(), count) for day, count in summary.weeks]),
             ("확인 상태", [(label, count) for label, count, _ in statuses] or
@@ -89,26 +89,30 @@ def render_statistics(repository: Repository, selected: date) -> None:
     festivals = repository.list_festivals()
     names = {festival["id"]: festival["short_name"] for festival in festivals}
     with st.container(key="statistics-page"):
-        st.title("전체 통계")
+        heading = st.empty()
         if not festivals:
+            heading.title("전체 통계")
             st.warning("축제 일정 데이터가 제공되지 않아 통계를 조회할 수 없습니다.")
             return
-        period_col, district_col, festival_col = st.columns([2, 1, 1], gap="small")
-        with period_col:
+        with st.container(key="statistics-filters", horizontal=True, vertical_alignment="center", gap="xsmall"):
             period = st.segmented_control(
                 "조회 기간", list(PERIODS), default="season", required=True,
-                format_func=PERIODS.__getitem__, key="statistics-period",
+                format_func=PERIODS.__getitem__, key="statistics-period", label_visibility="collapsed",
             )
-        with district_col:
-            district = st.selectbox(
-                "지역", [ALL, *scenario["districts"]], key="statistics-district",
-                format_func=lambda value: "전체 지역" if value == ALL else value,
-            )
-        with festival_col:
-            festival_id = st.selectbox(
-                "행사", [ALL, *names], key="statistics-festival",
-                format_func=lambda value: "모든 행사" if value == ALL else names[value],
-            )
+            with st.container(key="statistics-select-area", width=158, gap=None):
+                st.html(icon_image("pin", 16, "#0E1630"))
+                district = st.selectbox(
+                    "지역", [ALL, *scenario["districts"]], key="statistics-district",
+                    format_func=lambda value: "전체 지역" if value == ALL else value,
+                    label_visibility="collapsed",
+                )
+            with st.container(key="statistics-select-event", width=242, gap=None):
+                st.html(icon_image("flag", 16, "#0E1630"))
+                festival_id = st.selectbox(
+                    "행사", [ALL, *names], key="statistics-festival",
+                    format_func=lambda value: "모든 행사" if value == ALL else names[value],
+                    label_visibility="collapsed",
+                )
         start = statistics_start(selected, period, date.fromisoformat(scenario["min_date"]))
         districts = scenario["districts"] if district == ALL else [district]
         filtered = [
@@ -120,10 +124,13 @@ def render_statistics(repository: Repository, selected: date) -> None:
             start, selected, filtered, districts, repository.list_daily_summaries(),
             list_reviewed_detections(repository, selected.isoformat()),
         )
-        st.caption(f"조회 기간 {start.isoformat()} ~ {selected.isoformat()} · 시연용 데이터")
-        st.caption(
-            f"기준일 이전은 일별 운영 집계, 기준일은 {scenario['reference_time']}까지의 상세 탐지 기록과 "
-            "현재 세션의 담당자 확인 상태를 사용합니다."
+        scope = names.get(festival_id, "모든 축제")
+        if district != ALL:
+            scope = f"{district} · {scope}"
+        heading.html(
+            '<div class="stats-heading"><div><h1>전체 통계</h1>'
+            f'{start.month}월 {start.day}일 ~ {selected.month}월 {selected.day}일 · '
+            f'{escape(scope)}의 누적 관리 현황</div><span>시연용 데이터</span></div>'
         )
         _render_indicators(summary)
         if summary.missing_days:
@@ -131,9 +138,7 @@ def render_statistics(repository: Repository, selected: date) -> None:
                 f"일별 운영 집계가 누락된 축제·일자 조합이 {summary.missing_days}건 있습니다. "
                 "영향을 받는 수치는 데이터 없음으로 표시합니다."
             )
-        elif summary.totals is not None and not summary.totals.total:
-            st.info("선택한 조건에 해당하는 위반 의심 탐지 기록이 없어요.")
-        _render_breakdowns(summary)
+        _render_breakdowns(summary, scenario["reference_time"])
 
 
 if __name__ == "__main__":
