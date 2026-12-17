@@ -9,7 +9,9 @@ from components.icons import icon_image
 
 
 def _chart_style(chart: alt.Chart | alt.LayerChart) -> alt.Chart | alt.LayerChart:
-    return chart.configure_axis(
+    font = st.get_option("theme.font")
+    return chart.configure(font=font).configure_axis(
+        labelFont=font, titleFont=font,
         labelFontSize=12, titleFontSize=12, labelPadding=5,
         labelColor="#596379", titleColor="#0e1630", gridColor="#e3e7ef",
     ).configure_legend(labelFontSize=12, labelColor="#0e1630").configure_view(stroke=None)
@@ -102,7 +104,7 @@ def render_report_bars(
         y=alt.Y("탐지 건수:Q", axis=None, scale=alt.Scale(domain=[0, peak * 1.16 or 1], nice=False)),
         tooltip=[alt.Tooltip("항목:N", title=category), alt.Tooltip("탐지 건수:Q", title="위반 의심(건)")],
     )
-    annotation = source.mark_text(dy=-10, color="#0E1630", fontWeight=800, fontSize=13).encode(
+    annotation = source.mark_text(dy=-10, color="#0E1630", fontWeight=700, fontSize=13).encode(
         text="탐지 건수:Q"
     )
     if not daily:

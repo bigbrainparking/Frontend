@@ -31,8 +31,14 @@
     --dashboard-gutter: clamp(1rem, 2.3vw, 2rem);
     --dashboard-space: .75rem;
     --dashboard-card-padding: .75rem 1rem;
-    --dashboard-title-size: clamp(1.55rem, 2.6vw, 2.2rem);
-    --dashboard-section-size: 1.125rem;
+    --dashboard-title-size: clamp(26px, 2.6vw, 28px);
+    --dashboard-section-size: 18px;
+    --dashboard-body-size: 14px;
+    --dashboard-note-size: 13px;
+    /* 기존 제목과 설명의 한 줄 높이는 유지합니다. */
+    --dashboard-title-line: 34.5px;
+    --dashboard-body-line: 22.5px;
+    --dashboard-number-spacing: -.015em;
     --dashboard-metric-size: clamp(1.8rem, 3.2vw, 2.65rem);
     --dashboard-caption-size: .875rem;
     --dashboard-font: "Pretendard", "Pretendard Variable", "Apple SD Gothic Neo",
@@ -43,6 +49,23 @@
 [data-testid="stSidebar"] :is(p, a) {
     font-family: var(--dashboard-font);
     letter-spacing: -.01em;
+}
+
+/* 수치가 바뀌어도 자릿수별 폭과 단위의 기준선을 유지합니다. */
+:is(.home-stage-value, .home-metric-content b, .home-stage-dday, .home-events span,
+    .prep-dday, .prep-ring, .prep-metric dd, .prep-detail-metrics dd, .field-kpi-value,
+    .field-priority-meta, .field-numbers dd, .mgmt-status-row b, .mgmt-device-info dd,
+    .res-number, .res-date, .res-foot, .res-kpis, .res-zones strong, .equipment-kpi-body,
+    .eq-line, .eq-grid, .eq-history, .stats-tiles, .stats-grid, .dashboard-menu-badge),
+:is(.st-key-results-page, .st-key-statistics-page) [data-testid="stTable"] {
+    font-variant-numeric: tabular-nums;
+}
+
+:is(.home-stage-value, .field-kpi-value, .field-numbers dd, .res-number,
+    .res-kpis dd, .equipment-kpi-body strong, .stats-tiles strong) small {
+    vertical-align: baseline;
+    letter-spacing: normal;
+    font-weight: 600;
 }
 
 [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {
@@ -56,20 +79,21 @@
 
 [data-testid="stMainBlockContainer"] h1 {
     font-size: var(--dashboard-title-size);
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.35;
     padding-block: .08em .16em;
 }
 
 [data-testid="stMainBlockContainer"] :is(h2, h3) {
     font-size: var(--dashboard-section-size);
-    font-weight: 750;
+    font-weight: 700;
     line-height: 1.4;
     padding-block: .08em .16em;
 }
 
 [data-testid="stMainBlockContainer"] [data-testid="stCaptionContainer"] p {
-    font-size: var(--dashboard-caption-size);
+    font-size: var(--dashboard-note-size);
+    font-weight: 400;
     line-height: 1.5;
 }
 
@@ -88,9 +112,9 @@
 }
 
 [data-testid="stMainBlockContainer"] [data-testid="stMetricValue"] {
-    font: 800 var(--dashboard-metric-size)/1.15 var(--dashboard-font);
+    font: 700 var(--dashboard-metric-size)/1.15 var(--dashboard-font);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -.035em;
+    letter-spacing: var(--dashboard-number-spacing);
 }
 
 [data-testid="stMainBlockContainer"] :is([data-testid="stButton"], [data-testid="stPopover"], [data-testid="stFormSubmitButton"])
@@ -699,7 +723,7 @@
     color: var(--dashboard-muted);
     font-size: 15px;
     line-height: 1.5;
-    font-weight: 700;
+    font-weight: 500;
 }
 
 .st-key-home-dashboard .home-greeting h1 {
@@ -707,8 +731,8 @@
     padding: 0;
     font-size: clamp(30px, 3.2vw, 46px);
     line-height: 1.1;
-    font-weight: 800;
-    letter-spacing: -.035em;
+    font-weight: 700;
+    letter-spacing: -.015em;
 }
 
 .st-key-home-dashboard :is(.st-key-home-stages, .st-key-home-metrics) [data-testid="stHorizontalBlock"] {
@@ -797,7 +821,7 @@
     color: inherit;
     font-size: 21px;
     line-height: 1.5;
-    font-weight: 800;
+    font-weight: 700;
 }
 
 .st-key-home-dashboard .home-stage-title > span,
@@ -817,22 +841,21 @@
 .st-key-home-dashboard .home-stage-value {
     margin: auto 0 0;
     font-size: clamp(72px, 7vw, 108px);
-    font-weight: 800;
+    font-weight: 700;
     line-height: .92;
-    letter-spacing: -.05em;
+    letter-spacing: var(--dashboard-number-spacing);
 }
 
 .st-key-home-dashboard .home-stage-value small {
     margin-left: 8px;
     font-size: .26em;
-    letter-spacing: -.02em;
     white-space: nowrap;
 }
 
 .st-key-home-dashboard .home-stage-summary {
     margin: 10px 0 0;
     font-size: 18px;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .st-key-home-dashboard .home-stage-dday {
@@ -847,7 +870,7 @@
 .st-key-home-dashboard .home-stage-note {
     margin: 4px 0 0;
     font-size: 15px;
-    font-weight: 600;
+    font-weight: 400;
     opacity: .88;
 }
 
@@ -877,13 +900,13 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 18px;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .st-key-home-dashboard .home-events span {
     white-space: nowrap;
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 600;
     opacity: .9;
 }
 
@@ -906,7 +929,7 @@
     padding-top: 16px;
     border-top: 1px solid var(--home-stage-line);
     font-size: 16px;
-    font-weight: 800;
+    font-weight: 700;
 }
 
 .st-key-home-dashboard [class*="st-key-home-metric-"] {
@@ -934,7 +957,7 @@
     display: block;
     font-size: 30px;
     line-height: 1;
-    font-weight: 800;
+    font-weight: 700;
 }
 
 .st-key-home-dashboard .home-metric-content div > span {
@@ -942,7 +965,7 @@
     color: var(--dashboard-muted);
     font-size: 14px;
     line-height: 1.5;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .st-key-home-dashboard .home-metric-icon {
@@ -1016,16 +1039,17 @@
 .st-key-preparation-page :is(.prep-list-heading, .prep-detail-hero) h1 {
     margin: 0;
     padding: 0;
-    font-size: 30px;
-    font-weight: 800;
-    line-height: 1.15;
-    letter-spacing: -.025em;
+    font-size: var(--dashboard-title-size);
+    font-weight: 700;
+    line-height: var(--dashboard-title-line);
 }
 
 .st-key-preparation-page .prep-subtitle {
     margin: 4px 0 0;
     color: var(--dashboard-muted);
-    font-size: 15px;
+    font-size: var(--dashboard-body-size);
+    font-weight: 400;
+    line-height: var(--dashboard-body-line);
 }
 
 .st-key-preparation-page .prep-demo-note {
@@ -1108,7 +1132,7 @@
 
 .st-key-preparation-page .prep-dday {
     margin: 0;
-    font-weight: 800;
+    font-weight: 700;
     white-space: nowrap;
 }
 
@@ -1117,7 +1141,7 @@
     display: block;
     font-size: 64px;
     line-height: 1;
-    letter-spacing: -.04em;
+    letter-spacing: var(--dashboard-number-spacing);
 }
 
 .st-key-preparation-page [class*="st-key-prep-card-featured-"] .prep-dday b {
@@ -1137,7 +1161,7 @@
 
 .st-key-preparation-page .prep-ring > * { grid-area: 1 / 1; }
 .st-key-preparation-page .prep-ring img { width: 100%; height: auto; }
-.st-key-preparation-page .prep-ring strong { font-weight: 800; }
+.st-key-preparation-page .prep-ring strong { font-weight: 700; }
 .st-key-preparation-page .prep-ring-missing strong { max-width: 70%; font-size: 12px; line-height: 1.25; text-align: center; }
 
 .st-key-preparation-page .prep-card-title {
@@ -1145,7 +1169,7 @@
     padding: 0;
     color: inherit;
     font-size: 24px;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.3;
 }
 
@@ -1184,10 +1208,10 @@
     border-radius: 12px;
     background: #f3f5f9;
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 600;
 }
 
-.st-key-preparation-page .prep-metric dd { margin: 0; font-weight: 800; }
+.st-key-preparation-page .prep-metric dd { margin: 0; font-weight: 700; }
 .st-key-preparation-page [class*="st-key-prep-card-featured-"] .prep-metric { background: rgba(255, 255, 255, .45); }
 .st-key-preparation-page [class*="st-key-prep-card-"] .prep-metric.prep-metric-warning {
     background: #fde5e5;
@@ -1248,7 +1272,7 @@
 }
 
 .st-key-preparation-page .prep-panel-heading { flex-wrap: wrap; margin-bottom: 6px; }
-.st-key-preparation-page .prep-panel-heading h2 { margin: 0; padding: 0; font-size: 19px; font-weight: 800; }
+.st-key-preparation-page .prep-panel-heading h2 { margin: 0; padding: 0; font-size: var(--dashboard-section-size); line-height: 26.6px; font-weight: 700; }
 
 .st-key-preparation-page .st-key-prep-map-preview { margin-bottom: 4px; }
 .st-key-preparation-page .st-key-prep-map-preview img {
@@ -1279,7 +1303,7 @@
     background: #ffefcf;
 }
 
-.st-key-preparation-page .prep-zone-identity h3 { margin: 0; padding: 0; font-size: 16px; font-weight: 800; }
+.st-key-preparation-page .prep-zone-identity h3 { margin: 0; padding: 0; font-size: 16px; font-weight: 600; }
 .st-key-preparation-page .prep-zone-identity p { margin: 0; color: var(--dashboard-muted); font-size: 14px; }
 
 .st-key-preparation-page [class*="st-key-prep-status-"] { text-align: end; }
@@ -1309,7 +1333,7 @@
 }
 
 .st-key-preparation-page .prep-detail-metrics > div { display: flex; align-items: baseline; gap: 5px; }
-.st-key-preparation-page .prep-detail-metrics dd { margin: 0; color: var(--dashboard-ink); font-weight: 800; }
+.st-key-preparation-page .prep-detail-metrics dd { margin: 0; color: var(--dashboard-ink); font-weight: 700; }
 
 .st-key-preparation-page [class*="st-key-prep-task-"] {
     display: flex;
@@ -1499,12 +1523,12 @@
 .st-key-management-map-page .mgmt-heading h1 {
     margin: 0;
     padding: 0;
-    font-size: 30px;
-    line-height: 1.15;
-    font-weight: 800;
+    font-size: var(--dashboard-title-size);
+    line-height: var(--dashboard-title-line);
+    font-weight: 700;
 }
 
-.st-key-management-map-page .mgmt-heading p { margin: 4px 0 0; font-size: 15px; color: var(--dashboard-muted); }
+.st-key-management-map-page .mgmt-heading p { margin: 4px 0 0; font-size: var(--dashboard-body-size); font-weight: 400; line-height: var(--dashboard-body-line); color: var(--dashboard-muted); }
 .st-key-management-map-page .st-key-management-map-filters { flex-wrap: wrap; gap: 8px; }
 .st-key-management-map-page [class*="st-key-mgmt-filter-"] {
     box-sizing: border-box;
@@ -1679,9 +1703,9 @@
 .st-key-management-map-page .management-section-title {
     margin: 4px 0 2px;
     padding: 0;
-    font-size: 22px;
-    line-height: 1.2;
-    font-weight: 800;
+    font-size: var(--dashboard-section-size);
+    line-height: 26.4px;
+    font-weight: 700;
 }
 
 .st-key-management-map-page .mgmt-panel-title p,
@@ -1715,7 +1739,7 @@
 }
 
 .st-key-management-map-page .mgmt-status-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; min-height: 46px; }
-.st-key-management-map-page .mgmt-status-row b { font-size: 22px; font-weight: 800; }
+.st-key-management-map-page .mgmt-status-row b { font-size: 22px; font-weight: 700; }
 .st-key-management-map-page .mgmt-badge { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 4px 10px 4px 8px; border-radius: 99px; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .st-key-management-map-page .mgmt-badge-urgent { background: #fde5e5; color: #b0141b; }
 .st-key-management-map-page .mgmt-badge-prog { background: #ffefcf; color: #7e4e00; }
@@ -1730,7 +1754,7 @@
 .st-key-management-map-page .st-key-mgmt-detail-top { justify-content: space-between; flex-wrap: nowrap; }
 .st-key-management-map-page .st-key-mgmt-detail-top button { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: #e7eaf1; color: var(--dashboard-ink); }
 .st-key-management-map-page .st-key-mgmt-detail-top button p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.st-key-management-map-page .mgmt-detail-section { margin: 10px 0 0; padding: 0; font-size: 15px; font-weight: 800; }
+.st-key-management-map-page .mgmt-detail-section { margin: 10px 0 0; padding: 0; font-size: 15px; font-weight: 600; }
 .st-key-management-map-page .mgmt-detail-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 9px 12px; min-height: 48px; }
 .st-key-management-map-page .mgmt-detail-item b { display: block; font-size: 14.5px; }
 .st-key-management-map-page .mgmt-detail-item small { display: block; font-size: 13px; color: var(--dashboard-muted); overflow-wrap: anywhere; }
@@ -1753,7 +1777,7 @@
 }
 .st-key-management-map-page .mgmt-device-info > div { flex-direction: column; }
 .st-key-management-map-page :is(.field-numbers, .mgmt-device-info) dt { color: var(--dashboard-muted); font-size: 13.5px; font-weight: 700; }
-.st-key-management-map-page :is(.field-numbers, .mgmt-device-info) dd { margin: 0; font-weight: 800; overflow-wrap: anywhere; }
+.st-key-management-map-page :is(.field-numbers, .mgmt-device-info) dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .st-key-management-map-page .field-numbers dd { font-size: 26px; line-height: 1.05; }
 .st-key-management-map-page .field-numbers dd small { margin-inline-start: 2px; font-size: 12px; }
 .st-key-management-map-page .field-number-unc dd { color: #c81e25; }
@@ -1807,18 +1831,20 @@
     flex-wrap: wrap;
     gap: 16px;
     color: #596379;
-    font-size: 15px;
-    line-height: 1.5;
+    font-size: var(--dashboard-body-size);
+    font-weight: 400;
+    line-height: var(--dashboard-body-line);
 }
 .st-key-results-page .res-header h1 {
     color: #0e1630;
     margin: 0 0 4px;
     padding: 0;
-    font-size: 30px;
-    font-weight: 800;
-    line-height: 1.15;
+    font-size: var(--dashboard-title-size);
+    font-weight: 700;
+    line-height: var(--dashboard-title-line);
 }
 .st-key-results-page .res-tag {
+    line-height: 1.5;
     font-size: 12.5px;
     font-weight: 700;
     color: #5e4300;
@@ -1873,7 +1899,7 @@
     overflow-wrap: anywhere;
 }
 .st-key-results-page .latest { color: white; }
-.st-key-results-page .res-date { color: #596379; font-size: 14px; }
+.st-key-results-page .res-date { color: #596379; font-size: var(--dashboard-note-size); font-weight: 500; line-height: 21px; }
 .st-key-results-page .latest .res-date { color: #cff2e2; }
 .st-key-results-page .res-new {
     float: right;
@@ -1891,14 +1917,14 @@
     color: inherit;
     font-size: 22px;
     line-height: 1.5;
-    font-weight: 800;
+    font-weight: 700;
 }
 .st-key-results-page .res-number {
     margin: 18px 0 2px;
     font-size: 72px;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1;
-    letter-spacing: -.04em;
+    letter-spacing: var(--dashboard-number-spacing);
 }
 .st-key-results-page .res-number small { font-size: 20px; margin-left: 4px; }
 .st-key-results-page .res-track { margin-top: 14px; height: 10px; border-radius: 99px; background: #e6eaf1; }
@@ -1978,16 +2004,16 @@
     padding: 14px 22px;
     min-width: 0;
 }
-.st-key-results-report .res-kpis dt { font-size: 15px; font-weight: 700; }
+.st-key-results-report .res-kpis dt { font-size: 15px; font-weight: 600; }
 .st-key-results-report .res-kpis dd { margin: 0; }
 .st-key-results-report .res-kpis dd:not(.res-rate) {
     margin: 6px 0 0;
     font-size: 46px;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.05;
-    letter-spacing: -.03em;
+    letter-spacing: var(--dashboard-number-spacing);
 }
-.st-key-results-report .res-kpis small { font-size: 17px; margin-left: 4px; font-weight: 700; }
+.st-key-results-report .res-kpis small { font-size: 17px; margin-left: 4px; }
 .st-key-results-report .res-kpis .res-total { box-shadow: var(--dashboard-card-shadow); background: #0c9467; color: white; }
 .st-key-results-report .res-total dt { color: #d3f3e5; }
 .st-key-results-report .res-done dd:not(.res-rate) { color: #0a7a50; }
@@ -1999,10 +2025,10 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 6px;
-    font-size: 19px;
-    font-weight: 800;
+    font-size: var(--dashboard-section-size);
+    font-weight: 700;
     color: #0e1630;
-    line-height: 1.5;
+    line-height: 28.5px;
     padding: 0;
     margin: 0;
 }
@@ -2023,7 +2049,7 @@
     align-items: center;
     gap: 10px;
     margin: 0;
-    font-weight: 700;
+    font-weight: 600;
 }
 .st-key-results-report .res-zones span { word-break: keep-all; overflow-wrap: anywhere; }
 .st-key-results-report .res-zones div { height: 14px; background: #eef1f6; border-radius: 99px; }
@@ -2055,9 +2081,9 @@
     color: white;
     display: grid;
     place-items: center;
-    font-weight: 800;
+    font-weight: 700;
 }
-.st-key-results-report .res-notes b { font-size: 15.5px; }
+.st-key-results-report .res-notes b { font-size: 15.5px; font-weight: 600; }
 .st-key-results-report .res-notes span { color: #596379; }
 
 @media (min-width: 801px) {
@@ -2081,11 +2107,11 @@
     line-height: 1.5;
     gap: 16px;
 }
-.st-key-equipment-page .eq-title { color: #596379; font-size: 15px; }
+.st-key-equipment-page .eq-title { color: #596379; font-size: var(--dashboard-body-size); font-weight: 400; line-height: var(--dashboard-body-line); }
 .st-key-equipment-page .eq-title h1 {
-    font-size: 30px;
-    font-weight: 800;
-    line-height: 1.15;
+    font-size: var(--dashboard-title-size);
+    font-weight: 700;
+    line-height: var(--dashboard-title-line);
     margin: 0 0 4px;
     padding: 0;
 }
@@ -2114,19 +2140,19 @@
     align-items: center;
     gap: 6px;
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 600;
     color: #596379;
 }
 .st-key-equipment-page .st-key-equipment-kpi-all span { color: #b9c3e0; }
 .st-key-equipment-page .equipment-kpi-body strong {
     display: block;
     font-size: 46px;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.05;
-    letter-spacing: -.03em;
+    letter-spacing: var(--dashboard-number-spacing);
     margin-top: 6px;
 }
-.st-key-equipment-page .equipment-kpi-body small { font-size: 17px; margin-left: 4px; font-weight: 700; }
+.st-key-equipment-page .equipment-kpi-body small { font-size: 17px; margin-left: 4px; }
 .st-key-equipment-page .st-key-equipment-kpi-ok strong { color: #0a7a50; }
 .st-key-equipment-page .st-key-equipment-kpi-warn strong { color: #b26e00; }
 .st-key-equipment-page .st-key-equipment-kpi-unk strong { color: #5f6a80; }
@@ -2265,17 +2291,20 @@
     display: grid;
     grid-template-columns: 106px 132px minmax(184px,1.5fr) 72px 139px 215px minmax(140px,1fr);
     align-items: center;
-    font-size: 15px;
+    font-size: var(--dashboard-body-size);
+    font-weight: 400;
+    line-height: var(--dashboard-body-line);
     padding: 12px 0;
     border-bottom: 1px solid #eef1f6;
     overflow-wrap: anywhere;
     word-break: keep-all;
 }
 .st-key-equipment-page .eq-line > span { margin-inline: 16px; }
-.st-key-equipment-page .eq-line > span:first-child { font-weight: 800; }
+.st-key-equipment-page .eq-line > span:first-child { font-weight: 600; }
 .st-key-equipment-page .eq-head {
+    line-height: 1.5;
     font-size: 13.5px;
-    font-weight: 800;
+    font-weight: 600;
     color: #596379;
     padding-block: 14px;
     border-color: #e3e7ef;
@@ -2283,13 +2312,14 @@
 .st-key-equipment-page [class*="st-key-equipment-row-"]:hover { background: #f4f7fd; }
 .st-key-equipment-page .eq-selected { background: #eaf2ff; box-shadow: inset 4px 0 #0d1838; }
 :is(.st-key-equipment-page, .st-key-equipment-drawer) .eq-pill {
+    line-height: 19.5px;
     display: inline-flex;
     align-items: center;
     justify-self: start;
     flex: none;
     gap: 5px;
-    font-size: 13px;
-    font-weight: 800;
+    font-size: 12.5px;
+    font-weight: 700;
     border-radius: 99px;
     padding: 4px 10px 4px 8px;
     white-space: nowrap;
@@ -2338,8 +2368,8 @@
     gap: 10px;
     border-bottom: 1px solid var(--dashboard-line);
     color: var(--dashboard-ink);
-    font-size: 19px;
-    font-weight: 800;
+    font-size: var(--dashboard-section-size);
+    font-weight: 700;
 }
 
 [data-testid="stDialog"]:has(.st-key-equipment-drawer) [role="dialog"] > button[aria-label="Close"] + * > span {
@@ -2390,7 +2420,7 @@
     overflow-wrap: anywhere;
 }
 .st-key-equipment-drawer .eq-grid :is(span, small) { font-size: 13px; color: #596379; }
-.st-key-equipment-drawer .eq-grid span { font-weight: 700; }
+.st-key-equipment-drawer .eq-grid span { font-weight: 600; }
 .st-key-equipment-drawer .eq-grid b { font-size: 16px; line-height: 1.3; }
 .st-key-equipment-drawer h4 { font-size: 16px; margin: 22px 0 10px; padding: 0; }
 .st-key-equipment-drawer .eq-history { display: grid; grid-template-columns: repeat(6,1fr); gap: 6px; }
@@ -2470,18 +2500,21 @@ ul.device-history {
     align-items: flex-end;
     flex-wrap: wrap;
     gap: 8px;
-    font-size: 15px;
+    font-size: var(--dashboard-body-size);
+    font-weight: 400;
+    line-height: var(--dashboard-body-line);
     color: #596379;
 }
 .st-key-statistics-page .stats-heading h1 {
     color: #0e1630;
     margin: 0 0 4px;
     padding: 0;
-    font-size: 30px;
-    font-weight: 800;
-    line-height: 1.15;
+    font-size: var(--dashboard-title-size);
+    font-weight: 700;
+    line-height: var(--dashboard-title-line);
 }
 .st-key-statistics-page .stats-heading span {
+    line-height: 1.5;
     border-radius: 99px;
     padding: 3px 10px;
     font-size: 12.5px;
@@ -2585,17 +2618,17 @@ ul.device-history {
     align-items: center;
     gap: 6px;
     font-size: 15px;
-    font-weight: 700;
+    font-weight: 600;
 }
 .st-key-statistics-page .stats-tiles strong {
     display: block;
     margin-top: 6px;
     font-size: 46px;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1.05;
-    letter-spacing: -.03em;
+    letter-spacing: var(--dashboard-number-spacing);
 }
-.st-key-statistics-page .stats-tiles small { font-size: 17px; font-weight: 700; margin-left: 4px; }
+.st-key-statistics-page .stats-tiles small { font-size: 17px; margin-left: 4px; }
 .st-key-statistics-page .stats-tiles .stats-total { box-shadow: var(--dashboard-card-shadow); background: #0d1838; color: #b9c3e0; }
 .st-key-statistics-page .stats-total strong { color: white; }
 .st-key-statistics-page .stats-done strong { color: #0a7a50; }
@@ -2607,9 +2640,9 @@ ul.device-history {
 .st-key-statistics-page .stats-grid h2 {
     margin: 0 0 14px;
     padding: 0;
-    font-size: 19px;
-    font-weight: 800;
-    line-height: 1.5;
+    font-size: var(--dashboard-section-size);
+    font-weight: 700;
+    line-height: 28.5px;
     color: #0e1630;
 }
 .st-key-statistics-page .stats-weeks { grid-column: span 2; }
@@ -2651,7 +2684,7 @@ ul.device-history {
     transform: translateX(-50%);
     padding-bottom: 3px;
     font-size: 13px;
-    font-weight: 800;
+    font-weight: 700;
     font-style: normal;
 }
 .st-key-statistics-page .stats-col span {
@@ -2668,13 +2701,13 @@ ul.device-history {
     align-items: center;
     gap: 10px;
     font-size: 14px;
-    font-weight: 700;
+    font-weight: 600;
     word-break: keep-all;
     overflow-wrap: anywhere;
 }
 .st-key-statistics-page .stats-row > div { height: 14px; border-radius: 99px; background: #eef1f6; }
 .st-key-statistics-page .stats-row i { display: block; height: 100%; border-radius: inherit; background: #1f5bff; }
-.st-key-statistics-page .stats-row b { text-align: right; font-weight: 800; }
+.st-key-statistics-page .stats-row b { text-align: right; font-weight: 700; }
 .st-key-statistics-page .stats-empty { font-size: 14px; color: #596379; }
 .st-key-statistics-page .stats-stack { display: flex; gap: 3px; height: 34px; margin: 0 0 16px; }
 .st-key-statistics-page .stats-stack i:first-child { border-radius: 10px 0 0 10px; }
@@ -2696,7 +2729,7 @@ ul.device-history {
     height: 22px;
     border-radius: 7px;
 }
-.st-key-statistics-page .stats-status b { font-size: 18px; font-weight: 800; }
+.st-key-statistics-page .stats-status b { font-size: 18px; font-weight: 700; }
 .st-key-statistics-page .stats-status em { color: #596379; text-align: right; font-size: 14px; font-style: normal; }
 .st-key-statistics-page .stats-grid [role="img"] { position: relative; }
 .st-key-statistics-page .stats-grid [role="img"]:is(:hover, :focus-visible)::after {
@@ -2769,15 +2802,17 @@ ul.device-history {
 .st-key-field-page .field-heading-identity h1 {
     margin: 0;
     padding: 0;
-    font-size: 30px;
-    font-weight: 800;
-    line-height: 1.15;
+    font-size: var(--dashboard-title-size);
+    font-weight: 700;
+    line-height: var(--dashboard-title-line);
 }
 
 .st-key-field-page .field-heading-identity p {
     margin: 4px 0 0;
     color: var(--dashboard-muted);
-    font-size: 15px;
+    font-size: var(--dashboard-body-size);
+    font-weight: 400;
+    line-height: var(--dashboard-body-line);
 }
 
 .st-key-field-page .st-key-field-festival-choice {
@@ -2875,22 +2910,22 @@ ul.device-history {
     margin: 0;
     padding: 0;
     font-size: 16px;
-    font-weight: 800;
+    font-weight: 600;
 }
 
 .st-key-field-page .field-kpi-content img { flex: none; }
 .st-key-field-page .field-kpi-value {
     margin: 6px 0 0;
     font-size: 54px;
-    font-weight: 800;
+    font-weight: 700;
     line-height: 1;
-    letter-spacing: -.04em;
+    letter-spacing: var(--dashboard-number-spacing);
 }
 
-.st-key-field-page .field-kpi-value small { margin-left: 4px; font-size: 18px; letter-spacing: 0; }
+.st-key-field-page .field-kpi-value small { margin-left: 4px; font-size: 18px; }
 .st-key-field-page .st-key-field-kpi-unc .field-kpi-value { color: #c81e25; }
 .st-key-field-page .st-key-field-kpi-done .field-kpi-value { color: #0a7a50; }
-.st-key-field-page .field-kpi-note { margin: 4px 0 0; font-size: 14px; font-weight: 600; opacity: .85; }
+.st-key-field-page .field-kpi-note { margin: 4px 0 0; font-size: var(--dashboard-note-size); font-weight: 400; line-height: 21px; opacity: .85; }
 
 .st-key-field-page :is([class*="st-key-field-kpi-"], [class*="st-key-field-zone-card-"])
     > [data-testid="stElementContainer"]:has([data-testid="stButton"]) {
@@ -2982,7 +3017,7 @@ ul.device-history {
     padding-inline: 4px;
 }
 
-.st-key-field-page .field-section-title { margin: 0; padding: 0; font-size: 20px; font-weight: 800; }
+.st-key-field-page .field-section-title { margin: 0; padding: 0; font-size: var(--dashboard-section-size); line-height: 28px; font-weight: 700; }
 .st-key-field-page .st-key-field-priority-heading [data-testid="stPopoverButton"] {
     min-height: 32px;
     padding: 4px 12px;
@@ -3005,9 +3040,9 @@ ul.device-history {
     padding: 12px 10px;
 }
 
-.st-key-field-page .field-priority-rank { color: #b6bfd3; font-size: 26px; font-weight: 800; text-align: center; }
+.st-key-field-page .field-priority-rank { color: #b6bfd3; font-size: 26px; font-weight: 700; text-align: center; }
 .st-key-field-page [class*="st-key-field-zone-card-"]:first-child .field-priority-rank { color: #e0343a; }
-.st-key-field-page .field-priority-row h3 { margin: 0; padding: 0; font-size: 16.5px; font-weight: 800; line-height: 1.3; }
+.st-key-field-page .field-priority-row h3 { margin: 0; padding: 0; font-size: 16px; font-weight: 600; line-height: 21.45px; }
 .st-key-field-page .field-priority-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--dashboard-muted); font-size: 14px; }
 .st-key-field-page .field-priority-meta b { color: var(--dashboard-ink); }
 .st-key-field-page .field-priority-unreviewed b { color: #c81e25; }
@@ -3169,8 +3204,8 @@ ul.device-history {
     gap: 10px;
     border-bottom: 1px solid var(--dashboard-line);
     color: var(--dashboard-ink);
-    font-size: 19px;
-    font-weight: 800;
+    font-size: var(--dashboard-section-size);
+    font-weight: 700;
 }
 
 [data-testid="stDialog"]:has(.st-key-field-drawer) [role="dialog"] > button[aria-label="Close"] + * > span {
@@ -3232,7 +3267,7 @@ ul.device-history {
     line-height: 1.5;
 }
 
-.st-key-field-drawer .field-drawer-record time { font-size: 17px; font-weight: 800; }
+.st-key-field-drawer .field-drawer-record time { font-size: 17px; font-weight: 700; }
 .st-key-field-drawer .field-drawer-record strong { display: block; font-size: 14.5px; }
 .st-key-field-drawer .field-drawer-record small {
     display: block;
@@ -3300,7 +3335,7 @@ ul.device-history {
 .st-key-field-drawer .field-numbers dd {
     margin: 0;
     font-size: 1rem;
-    font-weight: 800;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
 
@@ -3363,7 +3398,7 @@ ul.device-history {
 .st-key-adm04-detail .adm04-header-text h2 {
     padding-block: .05em;
     font-size: clamp(1.3rem, 2.2vw, 1.75rem);
-    font-weight: 800;
+    font-weight: 700;
 }
 
 .st-key-adm04-header [data-testid="stColumn"]:last-child .stMarkdownContainer {
@@ -3428,8 +3463,8 @@ ul.device-history {
     background: #f0f5ff;
 }
 
-.adm04-information-label span { color: #1746aa; font-weight: 800; }
-.adm04-information-value { font-size: 1.05rem; font-weight: 750; }
+.adm04-information-label span { color: #1746aa; font-weight: 700; }
+.adm04-information-value { font-size: 1.05rem; font-weight: 600; }
 .adm04-information-featured .adm04-information-value { font-size: 1.2rem; }
 
 .adm04-confidence .adm04-information-value {
@@ -3449,6 +3484,8 @@ ul.device-history {
 .st-key-adm04-detail :is(.st-key-adm04-review, .st-key-adm04-history) h3 {
     margin: 0;
     padding-block: .05em;
+    font-size: var(--dashboard-section-size);
+    font-weight: 700;
     line-height: 1.45;
 }
 

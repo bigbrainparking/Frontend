@@ -61,7 +61,6 @@ _interactive_map = st.components.v2.component(
         height: auto;
         border-radius: .75rem;
         background: #d3dfef;
-        font-family: var(--dashboard-font, "Malgun Gothic", "Noto Sans KR", sans-serif);
     }
     [data-marker-kind] { cursor: pointer; }
     .zone-outline, .zone-label, .zone-link { pointer-events: none; }
@@ -353,7 +352,7 @@ def _map_svg(
     districts = (
         "".join(
             f'<text x="{dx}" y="{dy}" fill="{("#7887a6" if entity_markers else "#526884")}" '
-            f'font-size="19" font-weight="{800 if entity_markers else 700}"{district_anchor}>{name}</text>'
+            f'font-size="19" font-weight="700"{district_anchor}>{name}</text>'
             for name, dx, dy in DISTRICT_LABELS
         )
         if width == 960 else ""
@@ -446,6 +445,7 @@ def _map_svg(
     )
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg"{map_class} width="{width}" height="{height}" '
+        f'font-family="{escape(st.get_option("theme.font"))}" '
         f'viewBox="{x} {y} {width} {height}" role="{role}" {accessible_name}'
         f'<rect x="{x}" y="{y}" width="{width}" height="{height}" fill="#d3dfef"/>'
         f'<g fill="#e3ebf8" stroke="#fff" {boundary_style}>{shapes}</g>'
@@ -481,7 +481,7 @@ def _field_zone_label(zone: ParkingZone, right_edge: int) -> str:
     x, anchor = (24, "start") if zone["map_x"] + (24 + width) * FIELD_MARKER_SCALE <= right_edge else (-24, "end")
     return (
         f'<text class="zone-label" x="{x}" y="5" text-anchor="{anchor}" font-size="13" '
-        f'font-weight="800" fill="#0e1630" stroke="#fff" stroke-width="4" stroke-linejoin="round" '
+        f'font-weight="700" fill="#0e1630" stroke="#fff" stroke-width="4" stroke-linejoin="round" '
         f'paint-order="stroke" transform="scale({FIELD_MARKER_SCALE})">{escape(name)}</text>'
     )
 
@@ -510,7 +510,7 @@ def _venue_marker(
             f'<g transform="translate({festival["map_x"]} {festival["map_y"]}) scale({FIELD_MARKER_SCALE})">'
             f'<title>{title}</title><circle r="19" fill="{color}" stroke="#fff" stroke-width="3.5"/>'
             '<path d="M-5 9V-9h11l-2.5 4 2.5 4H-5" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'
-            '<text y="37" text-anchor="middle" fill="#0e1630" font-size="14" font-weight="800" '
+            '<text y="37" text-anchor="middle" fill="#0e1630" font-size="14" font-weight="700" '
             'stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">행사장</text></g>'
         )
     if management_scale is not None:
@@ -518,7 +518,7 @@ def _venue_marker(
             f'<g transform="translate({festival["map_x"]} {festival["map_y"]})"{attrs}>{ring}'
             f'<g transform="scale({management_scale})"><circle r="19" fill="{color}" stroke="#fff" stroke-width="3.5"/>'
             '<path d="M-5 9V-9h11l-2.5 4 2.5 4H-5" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>'
-            f'<text y="37" text-anchor="middle" fill="#0e1630" font-size="14" font-weight="800" '
+            f'<text y="37" text-anchor="middle" fill="#0e1630" font-size="14" font-weight="700" '
             f'stroke="#fff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">{label}</text></g></g>'
         )
     return (
