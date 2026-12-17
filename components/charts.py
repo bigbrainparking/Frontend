@@ -87,24 +87,27 @@ def render_report_bars(
         {"항목": label, "탐지 건수": count, "강조": peak > 0 and index == peak_index}
         for index, (label, count) in enumerate(items)
     ]
-    axis = alt.Axis(domain=False, ticks=False, labelAngle=0, labelLimit=75, labelOverlap="greedy")
-    counts = alt.Axis(domain=False, ticks=False, tickMinStep=1, gridOpacity=.65)
-    scale = alt.Scale(domain=[0, peak * 1.19 or 1])
-    tooltip = [alt.Tooltip("항목:N", title=category), alt.Tooltip("탐지 건수:Q", title="위반 의심(건)")]
+    daily = category == "일자"
+    axis = alt.Axis(domain=False, ticks=False, grid=False, labelAngle=0, labelFontWeight=600,
+                    labelPadding=6, labelOverlap="greedy")
     source = alt.Chart(alt.Data(values=rows)).encode(
-        x=alt.X("항목:N", title=None, sort=[label for label, _ in items], axis=axis),
-        y=alt.Y("탐지 건수:Q", title="위반 의심(건)", axis=counts, scale=scale),
-        tooltip=tooltip,
+        x=alt.X("항목:N", title=None, sort=[label for label, _ in items], axis=axis,
+                scale=alt.Scale(type="band", paddingInner=0.06)),
+        y=alt.Y("탐지 건수:Q", axis=None, scale=alt.Scale(domain=[0, peak * 1.16 or 1], nice=False)),
+        tooltip=[alt.Tooltip("항목:N", title=category), alt.Tooltip("탐지 건수:Q", title="위반 의심(건)")],
     )
-    annotation = source.mark_text(dy=-7, color="#08623f", fontWeight=700).transform_filter(
-        "datum['강조']"
-    ).encode(text="탐지 건수:Q")
-    bar_width = 44 if len(items) <= 3 else alt.RelativeBandSize(band=.76)
-    bars = source.mark_bar(cornerRadiusEnd=3, width=bar_width).encode(
-        color=alt.condition("datum['강조']", alt.value("#087852"), alt.value("#a6d9c8")),
+    annotation = source.mark_text(dy=-10, color="#0E1630", fontWeight=800, fontSize=13).encode(
+        text="탐지 건수:Q"
+    )
+    if not daily:
+        annotation = annotation.transform_filter("datum['강조']")
+    bars = source.mark_bar(
+        cornerRadiusEnd=6, width=alt.ExprRef(expr="min(40, bandwidth('x') * 0.9)"),
+    ).encode(
+        color=alt.condition("datum['강조']", alt.value("#0C9467"), alt.value("#67BFA3")),
     )
     chart = _chart_style((bars + annotation).properties(background="#ffffff"))
-    st.altair_chart(chart, width="stretch", height=156)
+    st.altair_chart(chart, width="stretch", height=162, theme=None)
 
 
 def render_report_zone_bars(items: Sequence[tuple[str, int | None]]) -> None:
@@ -113,18 +116,13 @@ def render_report_zone_bars(items: Sequence[tuple[str, int | None]]) -> None:
         st.caption("표시할 집계 데이터가 없습니다.")
         return
     peak = max((count for _, count in items if count is not None), default=0)
-    peak_index = next((index for index, (_, count) in enumerate(items) if count == peak > 0), None)
     rows = []
-    for index, (name, count) in enumerate(items):
+    for name, count in items:
         value = "집계 없음" if count is None else f"{count:,}건"
-        marker = " class=\"report-zone-peak\"" if index == peak_index else ""
-        description = escape(f"{name} · 위반 의심 {value}", quote=True)
-        bar = ""
-        if count is not None:
-            width = 100 * count / (peak or 1)
-            bar = f'<div class="report-zone-track" aria-hidden="true"><span style="width:{width:.2f}%"></span></div>'
+        width = 100 * (count or 0) / (peak or 1)
         rows.append(
-            f'<li{marker} title="{description}"><div class="report-zone-label">'
-            f'<span>{escape(name)}</span><strong>{value}</strong></div>{bar}</li>'
+            f'<li><span>{escape(name)}</span>'
+            f'<div aria-hidden="true"><i style="width:{width:.2f}%"></i></div>'
+            f'<strong>{value}</strong></li>'
         )
-    st.html(f'<ul class="report-zone-bars" aria-label="구역별 위반 의심 탐지">{"".join(rows)}</ul>')
+    st.html(f'<ul class="res-zones" aria-label="구역별 위반 의심 탐지">{"".join(rows)}</ul>')
