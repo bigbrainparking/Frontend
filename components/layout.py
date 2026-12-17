@@ -40,21 +40,20 @@ PAGE_IDS = {
 }
 
 MENU_ART = {
-    "home": ("home", "#0E1630"),
-    "prep": ("clip", "#E07E00"),
-    "field": ("radar", "#1F5BFF"),
-    "map": ("map", "#0B86A3"),
-    "results": ("result", "#0C9467"),
-    "equipment": ("device", "#475569"),
-    "stats": ("stats", "#3B4CCA"),
+    "home": "home",
+    "prep": "clip",
+    "field": "radar",
+    "map": "map",
+    "results": "result",
+    "equipment": "device",
+    "stats": "stats",
 }
 
 SHELL_ICONS = "<style>" + "".join(
     f'.st-key-dashboard-menu [class*="st-key-menu-{key}"] {{'
-    f'--menu-art: url("{icon_url(icon, "#C9D2EA")}");'
-    f'--menu-selected-art: url("{icon_url(icon, "#FFFFFF")}");'
-    f'--menu-accent: {accent};}}'
-    for key, (icon, accent) in MENU_ART.items()
+    f'--menu-art: url("{icon_url(icon, "#BBC8E0", stroke="2")}");'
+    f'--menu-selected-art: url("{icon_url(icon, "#91BEFF", stroke="2")}");}}'
+    for key, icon in MENU_ART.items()
 ) + ":root {" + "".join(
     f'--shell-icon-{name}: url("{icon_url(name, "#0E1630")}");'
     for name in ("side", "menu", "cal")
