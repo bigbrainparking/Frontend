@@ -1,4 +1,5 @@
 # 메뉴, 공통 헤더, 시연 기준일 선택기의 레이아웃을 담당합니다.
+from base64 import b64encode
 from collections.abc import Callable
 from datetime import date
 from html import escape
@@ -7,7 +8,7 @@ from pathlib import Path
 import streamlit as st
 from streamlit.navigation.page import StreamlitPage
 
-from components.icons import icon_image, icon_url, svg_url
+from components.icons import icon_image, icon_url
 from data.repository import Repository
 from data.report_session import read_report_ids
 from data.review_session import list_reviewed_detections
@@ -61,17 +62,11 @@ SHELL_ICONS = "<style>" + "".join(
 
 
 def _render_brand() -> None:
-    logo = (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">'
-        '<rect width="40" height="40" rx="11" fill="#fff" fill-opacity=".08"/>'
-        '<rect x="8" y="19" width="6.5" height="13" rx="3.2" fill="#FFB02E"/>'
-        '<rect x="16.8" y="8" width="6.5" height="24" rx="3.2" fill="#3D7BFF"/>'
-        '<rect x="25.5" y="14" width="6.5" height="18" rx="3.2" fill="#18B27D"/></svg>'
-    )
+    logo = b64encode(STYLE_PATH.with_name("gwangju_logo.png").read_bytes()).decode("ascii")
     st.html(
         '<div class="dashboard-brand">'
-        f'<img src="{svg_url(logo)}" width="42" height="42" alt="">'
-        f'<div><strong>빅브레인</strong><span>{escape(SERVICE_TITLE)}</span></div></div>'
+        f'<img src="data:image/png;base64,{logo}" width="42" height="42" alt="">'
+        '<div><span>전남광주통합특별시</span><strong>축제 주차관리시스템</strong></div></div>'
     )
 
 
