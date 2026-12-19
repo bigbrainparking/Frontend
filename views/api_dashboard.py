@@ -1,5 +1,5 @@
 """Authenticated API navigation and ADM-01."""
-from datetime import datetime, time
+from datetime import date, datetime, time
 from html import escape
 
 import streamlit as st
@@ -12,6 +12,8 @@ from data.api_repository import DEMO_AT, DEMO_ID, RADIUS, SEOUL, ApiRepository, 
 
 # Entrypoint widgets that the account page does not draw but must not reset.
 SHARED_KEYS = ("api_day", "api_hour", "api_festival")
+# Pages that use the shared festival. The others have their own list or filter.
+FESTIVAL_ROUTES = ("home", "field", "map", "equipment")
 ACCOUNT_ICON = ('<style>.st-key-dashboard-menu [class*="st-key-menu-accounts"] {'
                 f'--menu-art: url("{icon_url("users", "#BBC8E0")}");'
                 f'--menu-selected-art: url("{icon_url("users", "#91BEFF")}");}}</style>')
@@ -73,12 +75,17 @@ def _header(start, end, route, repo, pages):
     return datetime.combine(day, time(hour), tzinfo=SEOUL)
 
 
+def _keep(*keys):
+    """Streamlit drops the value of a widget that a run does not draw, unless it is set again."""
+    for key in keys:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+
+
 def _accounts(page, repo, current, field_page):
     """No festival, date or public API is needed here."""
     from views.api_notifications import notification_bell
-    for key in SHARED_KEYS:
-        if key in st.session_state:
-            st.session_state[key] = st.session_state[key]
+    _keep(*SHARED_KEYS)
     with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
         st.html('<div class="dashboard-page-title"><span>ADMIN</span><strong>계정 관리</strong></div>')
         st.html('<span class="dashboard-demo-tag">서버 데이터 · 실시간 아님</span>')
@@ -104,7 +111,8 @@ def _equipment_counts(repo, state, at):
 
 
 def _cards(rows, at, pages, repo, state, *, in_range):
-    upcoming = sorted((r for r in rows if r["status"] == "예정"), key=lambda r: r["start_date"])
+    from views.api_preparation import upcoming_festivals
+    upcoming = upcoming_festivals(rows, at.date())
     ongoing = [r for r in rows if r["status"] == "진행중"]
     ended = sorted((r for r in rows if r["status"] == "종료"), key=lambda r: r["end_date"], reverse=True)
     with st.container(key="home-dashboard", gap=None):
@@ -116,8 +124,9 @@ def _cards(rows, at, pages, repo, state, *, in_range):
             prep, field, results = st.columns([1, 1.5, 1])
             with prep:
                 stage_card("prep", "예정 행사", len(upcoming), "개 행사", pages["prep"], "준비할 일 보기",
-                           summary="가장 가까운 행사까지" if upcoming else "예정된 행사가 없어요",
-                           days_until_start=upcoming[0]["d_day"] if upcoming else None,
+                           summary="가장 가까운 행사까지" if upcoming else "45일 안에 예정된 행사가 없어요",
+                           days_until_start=(date.fromisoformat(upcoming[0]["start_date"]) - at.date()).days
+                           if upcoming else None,
                            note=upcoming[0]["short_name"] if upcoming else "")
             with field:
                 events = tuple((r["short_name"], f"{r['start_date'][5:]} ~ {r['end_date'][5:]}")
@@ -208,6 +217,8 @@ def render_api_home(repo: ApiRepository, current: Session):
     if route == "accounts":
         _accounts(page, repo, current, pages["field"])
         return
+    if route not in FESTIVAL_ROUTES:
+        _keep("api_festival")
     if current.info is None:
         current.info = repo.data_info()
     start, end = (timestamp(current.info[k]) for k in ("occupancy_from", "occupancy_to"))
@@ -229,10 +240,11 @@ def render_api_home(repo: ApiRepository, current: Session):
     # Widgets in the entrypoint keep their values across page switches.
     if route == "home":
         _cards(rows, at, pages, repo, current.home, in_range=in_range)
-    by_id = {r["festival_id"]: r for r in rows}
-    ids = list(by_id)
-    selected = st.selectbox(f"축제 ({len(rows)}개)", ids, key="api_festival",
-                            index=ids.index(DEMO_ID) if DEMO_ID in ids else 0,
-                            format_func=lambda i: f"{by_id[i]['short_name']} · #{i}")
-    festival = by_id[selected]
+    if route in FESTIVAL_ROUTES:
+        by_id = {r["festival_id"]: r for r in rows}
+        ids = list(by_id)
+        selected = st.selectbox(f"축제 ({len(rows)}개)", ids, key="api_festival",
+                                index=ids.index(DEMO_ID) if DEMO_ID in ids else 0,
+                                format_func=lambda i: f"{by_id[i]['short_name']} · #{i}")
+        festival = by_id[selected]
     page.run()

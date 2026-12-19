@@ -23,6 +23,14 @@ def _session(repo):
     return current
 
 
+def take_status():
+    """Read the status sent by an ADM-01 tile once, so later reruns keep the user's own filter."""
+    value = st.query_params.get("status")
+    if value is not None:
+        del st.query_params["status"]
+    return value
+
+
 def _failure(repo, label, error):
     # Fragment reruns do not pass through the outer login/error handler.
     _session(repo)
@@ -171,6 +179,9 @@ def _reset_page():
 
 def render_field(repo, festival, at):
     fid = festival["festival_id"]
+    if take_status() == "prog":  # "done" covers four server statuses, which no existing filter selects.
+        st.session_state.field_list_status = "확인중"
+        _reset_page()
     with st.container(key="field-page"):
         st.html(f'<div class="field-heading-identity"><h1>{escape(festival["name"])}</h1>'
                 f'<p>{at:%Y-%m-%d} 00:00 ~ {at:%H:%M} KST · 반경 {RADIUS}m · 선택 시각 고정 · '

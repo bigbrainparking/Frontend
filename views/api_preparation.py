@@ -11,6 +11,12 @@ from domain.operations import FestivalPreparation, readiness_percent
 from views.api_field import _session, _shortage
 
 
+def upcoming_festivals(festivals, day):
+    """Festivals starting 0 to 45 days after the day, soonest first. ADM-01 counts the same list."""
+    return sorted((f for f in festivals if 0 <= (date.fromisoformat(f["start_date"]) - day).days <= 45),
+                  key=lambda f: f["start_date"])
+
+
 def read(repo, fn):
     try:
         return fn()
@@ -97,8 +103,7 @@ def render_preparation(repo, festivals, at):
         state["day"], state["selected"] = day, None
     state.setdefault("checks", {})
     state.setdefault("details", {})
-    upcoming = sorted((f for f in festivals if 0 <= (date.fromisoformat(f["start_date"]) - day).days <= 45),
-                      key=lambda f: f["start_date"])
+    upcoming = upcoming_festivals(festivals, day)
     with st.container(key="preparation-page", gap=None):
         selected = next((f for f in upcoming if f["festival_id"] == state.get("selected")), None)
         if selected is None:
