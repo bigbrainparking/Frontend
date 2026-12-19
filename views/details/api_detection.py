@@ -112,6 +112,11 @@ def _information(review, action):
     location = " · ".join(x for x in (row["district"], row["address"]) if x)
     slot = f' · {row["slot_no"]}번 면' if row["slot_no"] is not None else ""
     progress = "진행 중" if row["ongoing"] else "종료"
+    if row["confidence"] is not None:
+        confidence = f'AI 신뢰도(참고) {row["confidence"]}%'
+    else:
+        confidence = "해당 없음(담당자 등록)" if row["detected_by"] == "officer" else "미제공"
+    device = f'장비 {row["device_id"]}' if row["device_id"] else "장비 정보 미제공"
     card = _information_card
     st.html(
         '<div class="adm04-information">'
@@ -126,7 +131,7 @@ def _information(review, action):
         + card("✓", "처리 상태", row["status"], STAGES[_stage(row["status"])])
         + '</div>'
         + card("◷", "처리자 · 처리 시각", handler, _time(row["handled_at"]))
-        + card("◎", "AI 신뢰도 · 장비 정보", "미제공", f"영상 · {video}")
+        + card("◎", "AI 신뢰도 · 장비 정보", confidence, f"{device} · 영상 · {video}")
         + '</div>'
     )
     return slots

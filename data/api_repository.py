@@ -56,6 +56,13 @@ def media_path(value, kind):
     return "/api/admin/media/" + quote(value, safe="/")
 
 
+def iso_day(value):
+    try:
+        require(isinstance(value, str) and date.fromisoformat(value).isoformat() == value)
+    except ValueError:
+        raise ApiError("invalid") from None
+
+
 def number(value):
     return type(value) in (float, int) and isfinite(value)
 
@@ -95,6 +102,7 @@ class Session:
     shortage: tuple[int, int, dict | str] | None = field(default=None, repr=False)
     equipment: dict = field(default_factory=dict, repr=False)
     preparation: dict = field(default_factory=dict, repr=False)
+    results: dict = field(default_factory=dict, repr=False)
 
 
 class ApiRepository:
@@ -346,6 +354,64 @@ class ApiRepository:
             fields(row, int, "peak_demand", nullable=True)
         return result
 
+    def _report(self, festival_id, path, radius, **params):
+        self._params(festival_id, DEMO_AT, radius)
+        if festival_id < 1:
+            raise ApiError(422)
+        rows = self._protected(f"/api/admin/festivals/{festival_id}/{path}", params={"radius": radius, **params})
+        require(isinstance(rows, list))
+        return rows
+
+    def daily_summary(self, festival_id, start=None, end=None, radius=RADIUS):
+        """One row per day. Omitted dates mean the whole festival period."""
+        if any(day is not None and type(day) is not date for day in (start, end)):
+            raise ApiError(422)
+        if start and end and start > end:
+            raise ApiError(400)
+        params = {key: day.isoformat() for key, day in (("from", start), ("to", end)) if day}
+        rows = self._report(festival_id, "daily-summary", radius, **params)
+        for row in rows:
+            fields(row, int, "total unreviewed in_progress completed")
+            fields(row, list, "hourly_counts")
+            fields(row, dict, "zone_counts")
+            iso_day(row.get("day"))
+            require(len(row["hourly_counts"]) == 24)
+            counts = [row[key] for key in ("total", "unreviewed", "in_progress", "completed")]
+            require(all(type(count) is int and count >= 0
+                        for count in (*counts, *row["hourly_counts"], *row["zone_counts"].values())))
+        require(len({row["day"] for row in rows}) == len(rows))
+        return rows
+
+    def phases(self, festival_id, radius=RADIUS):
+        rows = self._report(festival_id, "phases", radius)
+        for row in rows:
+            fields(row, str, "phase")
+            fields(row, int, "days")
+            require(row["days"] >= 0)
+            fields(row, int, "disabled_capacity peak_disabled_demand peak_additional_needed violations", nullable=True)
+            for key in ("phase_start", "phase_end"):
+                iso_day(row.get(key))
+            for key in ("avg_general_occupancy", "avg_disabled_occupancy", "violations_per_day"):
+                require(key in row and (row[key] is None or number(row[key])))
+        require(sorted(row["phase"] for row in rows) == sorted("전중후"))
+        return rows
+
+    def violation_top(self, festival_id, phase="중", radius=RADIUS, limit=10):
+        if phase not in ("전", "중", "후", "all") or type(limit) is not int or not 1 <= limit <= 100:
+            raise ApiError(422)
+        rows = self._report(festival_id, "violations/top", radius, phase=phase, limit=limit)
+        for row in rows:
+            fields(row, int, "rank lot_id violations unhandled")
+            fields(row, str, "name district top_type", nullable=True)
+            fields(row, int, "distance_m disabled_spaces", nullable=True)
+            require(row["rank"] >= 1 and row["violations"] >= 0 and row["unhandled"] >= 0)
+            for key in ("lat", "lon"):
+                require(key in row and (row[key] is None or number(row[key])))
+        ranks = [row["rank"] for row in rows]
+        require(len(rows) <= limit and ranks == sorted(ranks))
+        require(len({row["lot_id"] for row in rows}) == len(rows))
+        return rows
+
     def kpi(self, festival_id=DEMO_ID, at=DEMO_AT, radius=RADIUS):
         params = self._params(festival_id, at, radius)
         row = self._protected(f"/api/admin/festivals/{festival_id}/kpi", params=params)
@@ -434,6 +500,12 @@ class ApiRepository:
         fields(row, int, "lot_id")
         fields(row, int, "slot_no duration_min", nullable=True)
         fields(row, str, "ended_at plate_number lot_name district address image_path video_path", nullable=True)
+        # Servers deployed before these fields existed omit them.
+        row.setdefault("confidence", None)
+        row.setdefault("device_id", None)
+        fields(row, int, "confidence", nullable=True)
+        fields(row, str, "device_id", nullable=True)
+        require(row["confidence"] is None or 0 <= row["confidence"] <= 100)
         timestamp(row["detected_at"])
         timestamp(row["ended_at"])
         return row

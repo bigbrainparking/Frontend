@@ -118,6 +118,37 @@ def render_report_bars(
     st.altair_chart(chart, width="stretch", height=162, theme=None)
 
 
+def render_report_stacked_days(rows: Sequence[tuple[str, int, int, int, int]]) -> None:
+    """(일자, 총계, 완료, 확인중, 미처리) 누적 막대입니다. 합계는 전달받은 총계를 표시합니다."""
+    states = ("확인 완료", "확인중", "미처리")
+    values = [
+        {"일자": day, "상태": state, "건수": count, "순서": order, "총계": total}
+        for day, total, *counts in rows for order, (state, count) in enumerate(zip(states, counts, strict=True))
+    ]
+    peak = max((max(row[1], sum(row[2:])) for row in rows), default=0)
+    x = alt.X("일자:N", title=None, sort=[row[0] for row in rows],
+              scale=alt.Scale(type="band", paddingInner=0.06),
+              axis=alt.Axis(domain=False, ticks=False, grid=False, labelAngle=0, labelFontWeight=600,
+                            labelPadding=6, labelOverlap="greedy"))
+    scale = alt.Scale(domain=[0, peak * 1.16 or 1], nice=False)
+    layers = alt.Chart(alt.Data(values=values)).mark_bar(
+        stroke="#ffffff", strokeWidth=1, width=alt.ExprRef(expr="min(40, bandwidth('x') * 0.9)"),
+    ).encode(
+        x=x, y=alt.Y("건수:Q", axis=None, scale=scale, stack="zero"), order="순서:Q",
+        color=alt.Color("상태:N", scale=alt.Scale(domain=states, range=["#0c9467", "#f2a20c", "#e0343a"]),
+                        legend=alt.Legend(title=None, orient="top", direction="horizontal")),
+        tooltip=["일자:N", "상태:N", alt.Tooltip("건수:Q", title="건수"),
+                 alt.Tooltip("총계:Q", title="위반 의심 총계")],
+    )
+    if len(rows) <= 14:  # More labels than this collide; the tooltip and table keep every value.
+        totals = alt.Data(values=[{"일자": row[0], "총계": row[1]} for row in rows])
+        layers += alt.Chart(totals).mark_text(
+            dy=-10, color="#0E1630", fontWeight=700, fontSize=13,
+        ).encode(x=x, y=alt.Y("총계:Q", axis=None, scale=scale), text="총계:Q")
+    chart = _chart_style(layers.properties(background="#ffffff"))
+    st.altair_chart(chart, width="stretch", height=190, theme=None)
+
+
 def render_report_zone_bars(items: Sequence[tuple[str, int | None]]) -> None:
     """구역명을 자연스럽게 줄바꿈하고 건수와 막대를 같은 행 항목에 표시합니다."""
     if not items:
