@@ -1,0 +1,10 @@
+[
+  {"id":"f1","name":"추억의 충장 거리축제","short_name":"충장 거리축제","district":"동구","venue":"충장로·금남로 일대","start_date":"2026-10-08","end_date":"2026-10-12","map_x":700,"map_y":380},
+  {"id":"f2","name":"광산 송정 야시장 축제","short_name":"송정 야시장","district":"광산구","venue":"송정역시장 일대","start_date":"2026-10-09","end_date":"2026-10-11","map_x":230,"map_y":330},
+  {"id":"f3","name":"김치 문화축제","short_name":"김치 문화축제","district":"남구","venue":"김치타운·대촌 일대","start_date":"2026-10-22","end_date":"2026-10-25","map_x":450,"map_y":590},
+  {"id":"f4","name":"빛고을 국화축제","short_name":"빛고을 국화축제","district":"북구","venue":"중외공원 일대","start_date":"2026-10-30","end_date":"2026-11-08","map_x":640,"map_y":200},
+  {"id":"f5","name":"양림 골목축제","short_name":"양림 골목축제","district":"남구","venue":"양림동 역사문화마을","start_date":"2026-09-26","end_date":"2026-09-28","map_x":650,"map_y":530},
+  {"id":"f6","name":"풍암호수 음악축제","short_name":"풍암호수 음악축제","district":"서구","venue":"풍암호수공원","start_date":"2026-09-19","end_date":"2026-09-20","map_x":430,"map_y":430},
+  {"id":"f7","name":"무등산 단풍축제","short_name":"무등산 단풍축제","district":"동구","venue":"증심사 입구 일대","start_date":"2026-11-13","end_date":"2026-11-15","map_x":830,"map_y":440},
+  {"id":"f8","name":"상무 시민의 날 축제","short_name":"상무 시민의 날","district":"서구","venue":"상무시민공원","start_date":"2026-10-03","end_date":"2026-10-04","map_x":470,"map_y":315}
+]
