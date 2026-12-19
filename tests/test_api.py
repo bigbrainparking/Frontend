@@ -1,6 +1,7 @@
 ﻿import os
 import secrets
 import unittest
+from datetime import date
 from unittest.mock import patch
 
 import requests
@@ -112,7 +113,8 @@ class ApiTests(unittest.TestCase):
             repo.login("example", self.secret)
         self.assertNotIn(AUTH, repo.state)
 
-    def test_no_fallback(self):
+    @patch("data.provider.get_repository", side_effect=AssertionError("Mock 조회 금지"))
+    def test_no_fallback(self, mock_repo):
         self.payload["user"]["must_change_password"] = False
         self.http.side_effect = [response(self.payload), response(INFO), requests.Timeout()]
         app = AppTest.from_file("../app.py", default_timeout=15).run()
@@ -121,7 +123,8 @@ class ApiTests(unittest.TestCase):
         app.button[0].click().run()
         self.assertTrue(app.error)
         self.assertFalse(app.selectbox)
-        self.assertFalse(any("ADM-01" in h.value for h in app.get("html")))
+        mock_repo.assert_not_called()
+        self.assertFalse(any('<p class="home-stage-value">' in h.value for h in app.get("html")))
         app.session_state[AUTH].expires = 0
         app.run()
         self.assertNotIn(AUTH, app.session_state)
@@ -176,6 +179,8 @@ class ApiTests(unittest.TestCase):
         app.text_input[1].input(self.secret)
         app.button[0].click().run()
         self.assertEqual(len(app.text_input), 3)
+        self.assertFalse(app.date_input)
+        self.assertFalse(app.sidebar.button)
         self.assertEqual(self.http.call_count, 1)
         new = secrets.token_hex(12)
         for field, value in zip(app.text_input, (self.secret, new, new)):
@@ -188,6 +193,59 @@ class ApiTests(unittest.TestCase):
         app.button[0].click().run()
         self.assertNotIn(AUTH, app.session_state)
         self.assertEqual(len(app.text_input), 2)
+
+    def _home(self, info, *lists):
+        self.payload["user"]["must_change_password"] = False
+        self.http.side_effect = [response(self.payload), response(info), *map(response, lists)]
+        app = AppTest.from_file("../app.py", default_timeout=15).run()
+        self.assertFalse(app.sidebar.button)
+        self.assertFalse(app.date_input)
+        self.assertEqual(self.http.call_count, 0)
+        app.text_input[0].input("example")
+        app.text_input[1].input(self.secret)
+        app.button[0].click().run()
+        self.assertFalse(app.exception)
+        return app
+
+    @patch("data.provider.get_repository", side_effect=AssertionError("Mock 조회 금지"))
+    def test_api_home(self, mock_repo):
+        rows = [dict(FESTIVAL, festival_id=23, district="남구", venue="양림오거리"),
+                dict(FESTIVAL, festival_id=8, status="예정", d_day=4, name="겨울",
+                     start_date="2026-12-28"),
+                dict(FESTIVAL, festival_id=2, status="종료", d_day=-30, name="가을",
+                     start_date="2026-11-24", end_date="2026-11-25")]
+        updated = [dict(rows[1], status="진행중", d_day=0), dict(rows[0], d_day=-27), rows[2]]
+        app = self._home(INFO, rows, rows, updated)
+        html = "".join(h.value for h in app.get("html"))
+        for value in ("ADM-01", "dashboard-brand", "18:00 KST", "500m", "D-4", "가을"):
+            self.assertIn(value, html)
+        self.assertEqual(html.count("· 데이터 없음"), 4)
+        self.assertIn("남구 · 양림오거리", app.text[0].value)
+        self.assertEqual(app.dataframe[0].value["D-day"].tolist(), ["D+23", "D-4", "D+30"])
+        self.assertEqual(len(app.selectbox[0].options), 3)
+        app.radio[0].set_value(19).run()
+        self.assertTrue(any("19:00 KST" in h.value for h in app.get("html")))
+        app.date_input[0].set_value(date(2026, 12, 28)).run()
+        self.assertFalse(app.exception)
+        self.assertEqual(self.http.call_args.kwargs["params"], {"today": "2026-12-28"})
+        self.assertEqual(app.dataframe[0].value.iloc[0]["D-day"], "D-day")
+        self.assertEqual(app.selectbox[0].value, 23)
+        mock_repo.assert_not_called()
+
+    def test_dynamic_range_and_empty_list(self):
+        info = dict(INFO, occupancy_from="2027-03-01T15:00:00+00:00",
+                    occupancy_to="2027-03-03T23:00:00+09:00")
+        app = self._home(info, [])
+        self.assertEqual(app.date_input[0].value, date(2027, 3, 2))
+        self.assertEqual(app.date_input[0].max, date(2027, 3, 3))
+        self.assertFalse(app.selectbox)
+        self.assertIn("조회된 축제가 없습니다", app.info[0].value)
+
+    def test_missing_range(self):
+        app = self._home(dict(INFO, occupancy_from=None, occupancy_to=None))
+        self.assertEqual(self.http.call_count, 2)
+        self.assertFalse(app.date_input)
+        self.assertIn("기간", app.info[0].value)
 
     def test_invalid_configuration(self):
         for key, value in (("API_BASE_URL", ""), ("DATA_MODE", "invalid")):

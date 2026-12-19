@@ -3,7 +3,7 @@ import streamlit as st
 
 from components.layout import STYLE_PATH, SERVICE_TITLE
 from data.api_client import ApiError
-from data.api_repository import AUTH, DEMO_AT, DEMO_ID, RADIUS, ApiRepository, timestamp
+from data.api_repository import AUTH, ApiRepository
 
 
 def credentials(repo, change):
@@ -60,62 +60,42 @@ def session_active():
         return False
 
 
-def selection(repo, current):
-    if current.info is None:
-        current.info = repo.data_info()
-    start, end = (timestamp(current.info[k]) for k in ("occupancy_from", "occupancy_to"))
-    if start is None or end is None:
-        st.info("점유 데이터 조회 기간이 제공되지 않았습니다.")
-        return
-    default = max(start.date(), min(end.date(), DEMO_AT.date()))
-    day = st.date_input("시연 기준일", default, min_value=start.date(), max_value=end.date(),
-                        key="api_day")
-    rows = repo.festivals(day)
-    if not rows:
-        st.info("조회된 축제가 없습니다.")
-        return
-    names = {row["festival_id"]: row["name"] for row in rows}
-    ids = list(names)
-    st.selectbox(f"축제 ({len(ids)}개)", ids, index=ids.index(DEMO_ID) if DEMO_ID in ids else None,
-                 format_func=names.get, key="api_festival")
-    st.caption(f"시연 기준 {DEMO_AT:%H:%M} KST · 반경 {RADIUS}m · 서버의 분석용 데이터 포함")
-    st.info("API 연결 단계입니다. 운영 대시보드는 현재 Mock 모드에서만 제공됩니다.")
-
-
 def render_api():
-    with st.container(horizontal=True, horizontal_alignment="center"):
-        with st.container(width=460, border=True, key="api-entry"):
-            st.html("""<style>
-                .st-key-api-entry h2, .st-key-api-entry h3 {color:#0d1838}
-                .st-key-api-entry [data-testid="stFormSubmitButton"] button {
-                    background:#0d1838;color:white;border-color:#0d1838}
-                </style>""")
-            st.image(str(STYLE_PATH.with_name("gwangju_logo.png")), width=52)
-            st.header(SERVICE_TITLE)
-            try:
-                repo = ApiRepository(st.session_state)
-                had_session = AUTH in st.session_state
-                current = repo.session
-                if current is None:
-                    if st.session_state.pop("api_expired", False) or had_session:
-                        st.warning("인증이 만료되었습니다. 다시 로그인해 주세요.")
-                    credentials(repo, False)
-                    return
-                check_expiry()
-                st.text(f"{current.user['login_id']} · {current.user['role']}")
-                if st.button("로그아웃"):
-                    repo.logout()
-                    st.rerun()
-                if current.user["must_change_password"]:
-                    credentials(repo, True)
-                else:
-                    selection(repo, current)
-            except ApiError as error:
-                if error.code in ("config", "insecure"):
-                    st.session_state.pop(AUTH, None)
-                if error.code == 401 and AUTH not in st.session_state:
-                    st.session_state.api_expired = True
-                    st.rerun()
-                st.error(str(error))
-                if st.button("다시 시도"):
-                    st.rerun()
+    try:
+        repo = ApiRepository(st.session_state)
+        had_session = AUTH in st.session_state
+        current = repo.session
+        if current:
+            check_expiry()
+            if not current.user["must_change_password"]:
+                from views.api_dashboard import render_api_home
+
+                render_api_home(repo, current)
+                return
+
+        with st.container(horizontal=True, horizontal_alignment="center"):
+            with st.container(width=460, border=True, key="api-entry"):
+                st.html("""<style>
+                    .st-key-api-entry h2, .st-key-api-entry h3 {color:#0d1838}
+                    .st-key-api-entry [data-testid="stFormSubmitButton"] button {
+                        background:#0d1838;color:white;border-color:#0d1838}
+                    </style>""")
+                st.image(str(STYLE_PATH.with_name("gwangju_logo.png")), width=52)
+                st.header(SERVICE_TITLE)
+                if current:
+                    st.text(f"{current.user['login_id']} · {current.user['role']}")
+                    if st.button("로그아웃"):
+                        repo.logout()
+                        st.rerun()
+                elif st.session_state.pop("api_expired", False) or had_session:
+                    st.warning("인증이 만료되었습니다. 다시 로그인해 주세요.")
+                credentials(repo, current is not None)
+    except ApiError as error:
+        if error.code in ("config", "insecure"):
+            st.session_state.pop(AUTH, None)
+        if error.code == 401 and AUTH not in st.session_state:
+            st.session_state.api_expired = True
+            st.rerun()
+        st.error(str(error))
+        if st.button("다시 시도"):
+            st.rerun()

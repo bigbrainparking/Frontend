@@ -24,7 +24,7 @@ def stage_card(
     title: str,
     count: int,
     unit: str,
-    page: str,
+    page: str | None,
     action: str,
     *,
     summary: str = "",
@@ -48,29 +48,35 @@ def stage_card(
         dday = f' <span class="home-stage-dday">D-{days_until_start}</span>' if days_until_start is not None else ""
         headline = f'<p class="home-stage-summary">{escape(summary)}{dday}</p>' if summary else ""
         supporting = f'<p class="home-stage-note">{escape(note)}</p>' if note else ""
+        footer = (f'<div class="home-stage-action" aria-hidden="true">{escape(action)}'
+                  f'{icon_image("arrow", 20, ink)}</div>') if page else ""
         st.html(
             '<div class="home-stage-content">'
             f'{icon_image(ghost, 230, ink, stroke="1.3", css_class="home-stage-ghost")}'
             f'<h2 class="home-stage-title"><span>{icon_image(icon, 26, ink)}</span>{escape(title)}</h2>'
             f'<p class="home-stage-value">{metric_value(count)}<small>{escape(unit)}</small></p>'
             f'{headline}{supporting}{event_list}'
-            f'<div class="home-stage-action" aria-hidden="true">{escape(action)}{icon_image("arrow", 20, ink)}</div>'
+            f'{footer}'
             '</div>'
         )
-        st.page_link(page, label=action, width="stretch")
+        if page:
+            st.page_link(page, label=action, width="stretch")
 
 
-def status_card(code: str, count: int | None, unit: str, page: str) -> None:
+def status_card(code: str, count: int | None, unit: str, page: str | None) -> None:
     status = DASHBOARD_STATUSES[code]
     icon = {"done": "check", "prog": "clock", "warn": "alert", "unk": "help"}[code]
     label = status.label if count is not None else f"{status.label} · 데이터 없음"
+    arrow = icon_image("arrow", 18, "#B3BBCC") if page else ""
     with st.container(key=f"home-metric-{code}", gap=None):
         st.html(
             '<div class="home-metric-content">'
             f'<span class="home-metric-icon">{icon_image(icon, 22, "#FFFFFF")}</span>'
             f'<div><b>{metric_value(count)}</b><span>{escape(label)}</span></div>'
-            f'{icon_image("arrow", 18, "#B3BBCC")}</div>'
+            f'{arrow}</div>'
         )
+        if not page:
+            return
         st.page_link(
             page,
             label=f"{status.label} · {metric_value(count)}{unit if count is not None else ' 데이터 없음'}",

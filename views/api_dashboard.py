@@ -1,0 +1,127 @@
+"""Authenticated ADM-01. Only festival data is available in this phase."""
+from datetime import datetime, time
+from html import escape
+
+import streamlit as st
+
+from components.cards import stage_card, status_card
+from components.layout import MENU_GROUPS, SHELL_ICONS, STYLE_PATH, WEEKDAYS, _render_brand
+from data.api_repository import DEMO_AT, DEMO_ID, RADIUS, SEOUL, ApiRepository, Session, timestamp
+
+
+def d_day(days: int) -> str:
+    if days == 0:
+        return "D-day"
+    return f"D-{days}" if days > 0 else f"D+{-days}"
+
+
+def _sidebar(home, repo, user):
+    with st.sidebar:
+        with st.container(key="service-brand", gap=None):
+            _render_brand()
+        with st.container(key="dashboard-menu", gap=None):
+            for group, entries in MENU_GROUPS.items():
+                with st.container(key=f"navigation-{entries[0][0]}"):
+                    st.html(f'<p class="dashboard-menu-group">{escape(group)}</p>')
+                    for name, _, title, _ in entries:
+                        active = name == "home"
+                        suffix = "-selected" if active else ""
+                        with st.container(key=f"menu-{name}{suffix}", gap=None):
+                            st.page_link(home, label="홈" if active else title,
+                                         disabled=not active, width="stretch")
+        with st.container(key="dashboard-sidebar-footer"):
+            st.html(f'<p class="dashboard-sidebar-note">{escape(user["login_id"])} · '
+                    f'{escape(user["role"])}<br>서버 데이터 · 분석용 기록 포함</p>')
+        # The footer is hidden on compact sidebars.
+        if st.button("로그아웃", width="stretch"):
+            repo.logout()
+            st.rerun()
+
+
+def _header(start, end):
+    default = max(start.date(), min(end.date(), DEMO_AT.date()))
+    with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
+        st.html('<div class="dashboard-page-title"><span>ADM-01</span><strong>메인 대시보드</strong></div>')
+        st.html('<span class="dashboard-demo-tag">서버 데이터 · 실시간 아님</span>')
+        with st.container(key="dashboard-date-control", width="content", gap=None):
+            with st.popover("시연 기준일 및 시각"):
+                day = st.date_input("시연 기준일", default, min_value=start.date(), max_value=end.date(),
+                                    key="api_day")
+                hour = st.radio("한국 표준시", [DEMO_AT.hour, 19], key="api_hour",
+                                format_func=lambda h: f"{h:02}:00" + (" · AI 테스트" if h == 19 else " · 기본"))
+    return datetime.combine(day, time(hour), tzinfo=SEOUL)
+
+
+def _cards(rows, at):
+    upcoming = sorted((r for r in rows if r["status"] == "예정"), key=lambda r: r["start_date"])
+    ongoing = [r for r in rows if r["status"] == "진행중"]
+    ended = sorted((r for r in rows if r["status"] == "종료"), key=lambda r: r["end_date"], reverse=True)
+    with st.container(key="home-dashboard", gap=None):
+        st.html('<div class="home-greeting">'
+                f'<p>{at.year}년 {at.month}월 {at.day}일 {WEEKDAYS[at.weekday()]}요일 · '
+                f'시연 기준 시각 {at:%H:%M} KST · 반경 {RADIUS}m</p>'
+                f'<h1>{at.month}월 {at.day}일, 오늘 어디를 챙겨야 할까요?</h1></div>')
+        with st.container(key="home-stages"):
+            prep, field, results = st.columns([1, 1.5, 1])
+            with prep:
+                stage_card("prep", "예정 행사", len(upcoming), "개 행사", None, "",
+                           summary="가장 가까운 행사까지" if upcoming else "예정된 행사가 없어요",
+                           days_until_start=upcoming[0]["d_day"] if upcoming else None,
+                           note=upcoming[0]["short_name"] if upcoming else "")
+            with field:
+                events = tuple((r["short_name"], f"{r['start_date'][5:]} ~ {r['end_date'][5:]}")
+                               for r in ongoing[:3])
+                stage_card("field", "진행 중인 행사", len(ongoing), "개 행사", None, "",
+                           summary="" if ongoing else "오늘 진행 중인 행사가 없어요",
+                           events=events, extra_events=max(0, len(ongoing) - len(events)))
+            with results:
+                stage_card("results", "종료 행사", len(ended), "개 행사", None, "",
+                           summary="최근 종료 행사" if ended else "종료된 행사가 없어요",
+                           note=ended[0]["short_name"] if ended else "")
+        with st.container(key="home-metrics"):
+            for column, code in zip(st.columns(4, gap="small"), ("done", "prog", "warn", "unk"), strict=True):
+                with column:
+                    status_card(code, None, "", None)
+
+
+def _festivals(rows):
+    by_id = {r["festival_id"]: r for r in rows}
+    ids = list(by_id)
+    selected = st.selectbox(f"축제 ({len(rows)}개)", ids, key="api_festival",
+                            index=ids.index(DEMO_ID) if DEMO_ID in ids else 0,
+                            format_func=lambda i: f"{by_id[i]['name']} · #{i}")
+    row = by_id[selected]
+    st.text(f"{row['district'] or '지역 정보 없음'} · {row['venue'] or '장소 정보 없음'} · "
+            f"{row['start_date']} ~ {row['end_date']} · {row['status']} · {d_day(row['d_day'])}")
+    with st.expander("전체 축제 일정"):
+        st.dataframe([{"축제": r["name"], "지역": r["district"] or "정보 없음",
+                       "시작일": r["start_date"], "종료일": r["end_date"],
+                       "상태": r["status"], "D-day": d_day(r["d_day"])} for r in rows],
+                     hide_index=True, width="stretch")
+
+
+def render_api_home(repo: ApiRepository, current: Session):
+    def dashboard():
+        _sidebar(home, repo, current.user)
+        if current.info is None:
+            current.info = repo.data_info()
+        start, end = (timestamp(current.info[k]) for k in ("occupancy_from", "occupancy_to"))
+        if start is None or end is None:
+            st.info("점유 데이터 조회 기간이 제공되지 않았습니다.")
+            return
+        at = _header(start, end)
+        rows = repo.festivals(at.date())
+        if repo.session is None:
+            st.rerun()
+        if not rows:
+            st.info("조회된 축제가 없습니다.")
+            return
+        if not start <= at <= end:
+            st.warning("선택 시각은 점유 데이터 범위 밖입니다. 축제 일정만 표시합니다.")
+        _cards(rows, at)
+        _festivals(rows)
+
+    st.html(STYLE_PATH)
+    st.html(SHELL_ICONS)
+    home = st.Page(dashboard, title="홈 대시보드", default=True)
+    st.navigation([home], position="hidden").run()
