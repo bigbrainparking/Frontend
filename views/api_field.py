@@ -5,7 +5,8 @@ import streamlit as st
 
 from components.icons import icon_image
 from data.api_client import ApiError
-from data.api_repository import RADIUS, VIOLATION_STAGES, timestamp
+from data.api_repository import RADIUS, VIOLATION_STAGES, Review, timestamp
+from views.details.api_detection import show_detail
 from views.api_map import lots_for_map, render_workspace
 
 REFRESH = "10s"
@@ -81,6 +82,7 @@ def _map(repo, festival, at):
 def _record(row):
     # Keep vehicle numbers and evidence URLs out of the list and browser.
     return {
+        "기록 ID": row["violation_id"],
         "탐지 시각 (KST)": timestamp(row["detected_at"]).strftime("%H:%M:%S"),
         "주차장": row["lot_name"] or "데이터 없음",
         "주차면 번호": _amount(row["slot_no"], ""),
@@ -91,9 +93,22 @@ def _record(row):
     }
 
 
+def _select_record(repo, key, ids):
+    # Resolve the client index against the exact ordered snapshot it was shown.
+    current = repo.session
+    selection = st.session_state[key]["selection"]["rows"]
+    if current and not current.review and len(selection) == 1:
+        index = selection[0]
+        if type(index) is int and 0 <= index < len(ids):
+            current.review = Review(ids[index])
+
+
 @st.fragment(run_every=REFRESH)
 def _list(repo, festival_id, at, status, limit, offset):
-    _session(repo)
+    current = _session(repo)
+    if current.review and current.review.opening:
+        current.review.opening = False
+        st.rerun()
     try:
         rows = repo.list_violations(festival_id, at, RADIUS, status=status, limit=limit, offset=offset)
     except ApiError as error:
@@ -103,7 +118,11 @@ def _list(repo, festival_id, at, status, limit, offset):
         st.info("이 페이지에 기록이 없습니다. 앞 페이지를 확인하세요." if offset
                 else "선택 조건의 위반 의심 기록이 없습니다.")
         return
-    st.dataframe([_record(row) for row in rows], hide_index=True, width="stretch")
+    ids = tuple(row["violation_id"] for row in rows)
+    key = "api-records-" + "-".join(map(str, ids))
+    st.dataframe([_record(row) for row in rows], hide_index=True, width="stretch",
+                 key=key, selection_mode="single-row",
+                 on_select="ignore" if current.review else lambda: _select_record(repo, key, ids))
 
 
 def _reset_page():
@@ -122,7 +141,7 @@ def render_field(repo, festival, at):
         _map(repo, festival, at)
 
         st.html('<h2 class="field-section-title">오늘 위반 의심 목록</h2>')
-        st.caption("미확인 = 미처리 · 확인중 = 검토 진행 중 · 완료 = 정상이용, 계도, 과태료부과, 오탐")
+        st.caption("행을 선택하면 상세 기록이 열립니다. 미확인 = 미처리 · 확인중 = 검토 진행 중 · 완료 = 정상이용, 계도, 과태료부과, 오탐")
         # Keep controls outside the timed fragments, including uncommitted page input.
         context = (fid, at)
         if st.session_state.get("field_list_context") != context:
@@ -135,3 +154,5 @@ def render_field(repo, festival, at):
                                 on_change=_reset_page)
         page = pages.number_input("페이지", min_value=1, step=1, key="field_list_page")
         _list(repo, fid, at, None if status == "전체" else status, limit, (page - 1) * limit)
+    if _session(repo).review:
+        show_detail(repo)

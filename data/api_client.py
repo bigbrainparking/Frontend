@@ -42,8 +42,9 @@ class ApiClient:
             raise ApiError("config")
         self.secure = url.scheme == "https"
 
-    def request(self, path, *, params=None, body=None, token=None):
-        if (body is not None or token is not None) and not self.secure:
+    def request(self, path, *, params=None, body=None, token=None, method=None, expected=200):
+        method = method or ("GET" if body is None else "POST")
+        if (method != "GET" or body is not None or token is not None) and not self.secure:
             raise ApiError("insecure")
         headers = {"Accept": "application/json"}
         if token is not None:
@@ -52,11 +53,11 @@ class ApiClient:
             with requests.Session() as session:
                 session.trust_env = False  # No implicit .netrc credentials or proxies.
                 response = session.request(
-                    "GET" if body is None else "POST", self.base + path,
+                    method, self.base + path,
                     params=params, json=body, headers=headers,
                     timeout=(2, 5), allow_redirects=False,
                 )
-                if response.status_code != 200:
+                if response.status_code != expected:
                     raise ApiError(response.status_code)
                 return response.json()
         except requests.Timeout:

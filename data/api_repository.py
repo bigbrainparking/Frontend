@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from math import isfinite
+from secrets import token_hex
 from time import monotonic
 from zoneinfo import ZoneInfo
 
@@ -56,6 +57,19 @@ def validate_user(user):
         require(user.get(key) is None or type(user[key]) is kind)
 
 
+@dataclass(repr=False)
+class Review:
+    violation_id: int
+    key: str = field(default_factory=lambda: token_hex(12))
+    opening: bool = True
+    detail: dict | None = None
+    logs: list | None = None
+    action: str | None = None
+    revision: int = 0
+    memo_version: int = 0
+    notice: str = ""
+
+
 @dataclass
 class Session:
     base: str
@@ -64,6 +78,7 @@ class Session:
     user: dict
     info: dict | None = None
     field_map: tuple[int, datetime, dict] | None = field(default=None, repr=False)
+    review: Review | None = field(default=None, repr=False)
 
 
 class ApiRepository:
@@ -215,6 +230,7 @@ class ApiRepository:
         require(isinstance(rows, list) and len(rows) <= limit)
         for row in rows:
             fields(row, int, "violation_id lot_id")
+            require(row["violation_id"] > 0)
             fields(row, str, "detected_at violation_type status detected_by")
             fields(row, str, "lot_name ended_at", nullable=True)
             fields(row, int, "slot_no distance_m duration_min", nullable=True)
@@ -223,3 +239,70 @@ class ApiRepository:
             timestamp(row["ended_at"])
             require(row["status"] in VIOLATION_STAGES)
         return rows
+
+    def _violation(self, violation_id, *, logs=False, body=None):
+        if type(violation_id) is not int or violation_id < 1:
+            raise ApiError(422)
+        path = f"/api/admin/violations/{violation_id}" + ("/logs" if logs else "")
+        if body is None:
+            return self._protected(path)
+        current = self.session
+        if not current:
+            raise ApiError(401)
+        if current.user["role"] not in ("admin", "officer"):
+            raise ApiError(403)
+        return self._protected(path, body=body, method="POST" if logs else "PATCH",
+                               expected=201 if logs else 200)
+
+    @staticmethod
+    def _check_status(row, violation_id):
+        fields(row, int, "violation_id")
+        fields(row, str, "status")
+        require(row["violation_id"] == violation_id and row["status"] in VIOLATION_STAGES)
+        fields(row, int, "handled_by", nullable=True)
+        fields(row, str, "handled_at handled_by_name handle_memo", nullable=True)
+        timestamp(row["handled_at"])
+
+    def violation_detail(self, violation_id):
+        row = self._violation(violation_id)
+        self._check_status(row, violation_id)
+        fields(row, str, "detected_at violation_type detected_by")
+        fields(row, bool, "ongoing")
+        fields(row, int, "lot_id")
+        fields(row, int, "slot_no duration_min", nullable=True)
+        fields(row, str, "ended_at plate_number lot_name district address image_path video_path", nullable=True)
+        timestamp(row["detected_at"])
+        timestamp(row["ended_at"])
+        return row
+
+    def set_violation_status(self, violation_id, status):
+        if not isinstance(status, str) or status not in VIOLATION_STAGES:
+            raise ApiError(422)
+        result = self._violation(violation_id, body={"status": status})
+        self._check_status(result, violation_id)
+        require(result["status"] == status)
+        return result
+
+    @staticmethod
+    def _check_log(row):
+        fields(row, int, "log_id")
+        fields(row, str, "at action")
+        fields(row, int, "user_id", nullable=True)
+        fields(row, str, "memo", nullable=True)
+        timestamp(row["at"])
+
+    def violation_logs(self, violation_id):
+        rows = self._violation(violation_id, logs=True)
+        require(isinstance(rows, list))
+        for row in rows:
+            self._check_log(row)
+            fields(row, str, "status user_name", nullable=True)
+            fields(row, bool, "is_dummy")
+        return rows
+
+    def add_violation_memo(self, violation_id, memo):
+        if not isinstance(memo, str) or not memo.strip() or len(memo) > 500:
+            raise ApiError(422)
+        result = self._violation(violation_id, logs=True, body={"memo": memo.strip()})
+        self._check_log(result)
+        return result
