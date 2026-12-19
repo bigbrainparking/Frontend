@@ -5,9 +5,11 @@ import streamlit as st
 
 from data.api_client import ApiError
 from data.api_repository import AUTH, RADIUS, timestamp
-from views.api_field import _session
+from views.api_field import _session, take_status
 
 LABELS = {"all": "전체", "ok": "정상", "warn": "확인 필요", "unk": "상태 미확인", None: "설치 전"}
+
+ALL_DEVICES = "전체 장비"
 
 
 def label(value):
@@ -88,13 +90,20 @@ def detail(repo, at):
 @st.fragment
 def render_equipment(repo, festival_id, at):
     current = _session(repo)
-    scope = st.radio("조회 범위", ["선택 축제 반경 내", "전체 장비"], horizontal=True, key="api_eq_scope")
+    requested = take_status()
+    if requested in ("ok", "warn", "unk"):
+        # The tile counts every device, so open the same scope. The reset below applies the status.
+        current.equipment.clear()
+        current.equipment["requested"] = requested
+        st.session_state.api_eq_scope = ALL_DEVICES
+    scope = st.radio("조회 범위", ["선택 축제 반경 내", ALL_DEVICES], horizontal=True, key="api_eq_scope")
     context = (scope, festival_id, at, RADIUS)
     state = current.equipment
     if state.get("context") != context:
+        status = state.get("requested", "all")
         state.clear()
         state["context"] = context
-        for key, default in (("api_eq_status", "all"), ("api_eq_region", "전체 지역"), ("api_eq_search", "")):
+        for key, default in (("api_eq_status", status), ("api_eq_region", "전체 지역"), ("api_eq_search", "")):
             st.session_state[key] = default
     retry = st.button("다시 조회", key="api_eq_retry")
     if "rows" not in state or retry:

@@ -104,10 +104,12 @@ def valid_password(value):
 
 
 def check_account(values):
-    """Reject bad account fields before any request. The error never carries the value."""
+    """Reject bad account fields before any request. None clears email, phone or org_id."""
     limits = {"name": 50, "email": 200, "phone": 50}
     for key, value in values.items():
-        if key in limits:
+        if value is None and key in ("email", "phone", "org_id"):
+            valid = True
+        elif key in limits:
             valid = isinstance(value, str) and bool(value.strip()) and len(value) <= limits[key]
         elif key == "role":
             valid = value in ROLES
@@ -723,7 +725,7 @@ class ApiRepository:
         return result["user_id"]
 
     def update_user(self, user_id, changes):
-        """Send only changed fields. The server ignores null, so a value cannot be cleared."""
+        """Send only changed fields. A null email, phone or org_id clears it on the server."""
         self._admin()
         self._positive(user_id)
         check_account(changes)

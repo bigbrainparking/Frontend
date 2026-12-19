@@ -115,7 +115,7 @@ class PreparationTests(unittest.TestCase):
     def test_window_readiness_empty_and_failure(self):
         self.checks[0]['checked']=True
         self.events=[dict(EVENT,festival_id=i,start_date=start,end_date='2027-03-01')
-                     for i,start in [(23,'2026-12-24'),(24,'2027-02-07'),(25,'2027-02-08'),(26,'2026-12-23')]]
+                     for i,start in [(23,'2026-12-25'),(24,'2027-02-07'),(25,'2027-02-08'),(26,'2026-12-23'),(27,'2026-12-24')]]
         app=self.open()
         self.assertEqual([b.key for b in app.button if b.key and b.key.startswith('prep-open')],['prep-open-23','prep-open-24'])
         self.assertIn('준비율 17%',html(app))

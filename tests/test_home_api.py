@@ -1,7 +1,7 @@
 """ADM-01 links and device counts in API mode. Every HTTP response is simulated."""
 import os
 import unittest
-from unittest.mock import patch
+from unittest.mock import DEFAULT, patch
 
 import requests
 from streamlit.testing.v1 import AppTest
@@ -131,6 +131,110 @@ class HomeTests(unittest.TestCase):
         app.run()
         self.assertEqual(len(self.requested()), 3)  # One more for the new visit.
         self.assertEqual((app.selectbox(key="api_festival").value, app.radio(key="api_hour").value), (8, 19))
+
+    # ---------- shared preparation window, tile filters, festival selector ----------
+    def go(self, app, page, **query):
+        app._page_hash = next(e.proto.page_script_hash for e in app.sidebar
+                              if e.type == "page_link" and e.proto.page == page)
+        app.query_params.clear()
+        app.query_params.update(query)
+        app.run()
+        self.assertFalse(app.exception)
+        return app
+
+    def test_upcoming_matches_preparation(self):
+        def event(number, start, status):
+            return dict(EVENT, festival_id=number, short_name=f"축제{number}", start_date=start,
+                        end_date="2027-06-30", status=status)
+        started = event(1, "2026-12-23", "진행중")
+        today = event(2, "2026-12-24", "진행중")
+        last, outside = event(3, "2027-02-07", "예정"), event(4, "2027-02-08", "예정")  # 45 and 46 days.
+        near = event(5, "2026-12-25", "예정")
+        for rows, expected, days in (([outside, last, near, today, started], [5, 3], 1), ([last, outside], [3], 45),
+                                     ([outside, started, today], [], None)):
+            with self.subTest(expected=expected):
+                self.festivals = rows
+                app = self.open()
+                card, rest = html(app).split("진행 중인 행사", 1)
+                # A festival starting today is ongoing only.
+                self.assertNotIn("축제2", card)
+                self.assertEqual("축제2" in rest.split("종료 행사")[0], today in rows)
+                self.assertIn(f'<p class="home-stage-value">{len(expected)}<small>', card)
+                if expected:
+                    self.assertIn(f">D-{days}</span>", card)
+                    self.assertIn(f"축제{expected[0]}", card)
+                else:
+                    self.assertIn("45일 안에 예정된 행사가 없어요", card)
+                with patch("data.api_repository.ApiRepository.checklist", return_value=[{"checked": False}]):
+                    self.go(app, "api-preparation")
+                self.assertEqual([int(b.key.rsplit("-", 1)[1]) for b in app.button
+                                  if (b.key or "").startswith("prep-open-")], expected)
+
+    def test_equipment_opens_with_tile_status(self):
+        for status, shown in (("warn", ["D-1", "D-2"]), ("unk", ["D-3"])):
+            app = self.open()
+            self.calls.clear()
+            self.go(app, "api-equipment", status=status)
+            self.assertEqual(app.radio(key="api_eq_scope").value, "전체 장비")
+            self.assertEqual(app.segmented_control[0].value, status)
+            self.assertEqual([b.key.removeprefix("api-eq-open-") for b in app.button
+                              if (b.key or "").startswith("api-eq-open-")], shown)
+            self.assertEqual(self.requested(), [{"at": AT, "radius": 500}])
+            self.assertNotIn("status", app.query_params)
+        app.segmented_control[0].set_value("ok").run()
+        app.run()
+        app.button(key="api_eq_retry").click().run()
+        self.assertEqual(app.segmented_control[0].value, "ok")
+        app.radio(key="api_eq_scope").set_value("선택 축제 반경 내").run()
+        app.run()
+        self.assertEqual(app.radio(key="api_eq_scope").value, "선택 축제 반경 내")
+        self.go(self.go(app, ""), "api-equipment", status="warn")  # A new tile click applies again.
+        self.assertEqual((app.radio(key="api_eq_scope").value, app.segmented_control[0].value), ("전체 장비", "warn"))
+
+    def test_unknown_tile_status_is_ignored(self):
+        for status in ("bad", "", "all", "done", None):
+            app = self.go(self.open(), "api-equipment", **({} if status is None else {"status": status}))
+            self.assertEqual(app.radio(key="api_eq_scope").value, "선택 축제 반경 내")
+            self.assertEqual(app.segmented_control[0].value, "all")
+            self.assertFalse(app.error)
+
+    def test_field_opens_with_tile_status(self):
+        for status, expected in (("prog", "확인중"), ("done", "전체"), ("bad", "전체")):
+            with patch.multiple("views.api_field", _kpis=DEFAULT, _map=DEFAULT, _shortage=DEFAULT,
+                                _list=DEFAULT) as parts:
+                app = self.go(self.open(), "api-field", status=status)
+                self.assertEqual(app.selectbox(key="field_list_status").value, expected)
+                self.assertEqual(parts["_list"].call_args.args[3], None if expected == "전체" else expected)
+                self.assertNotIn("status", app.query_params)
+                app.selectbox(key="field_list_status").set_value("오탐").run()
+                app.run()
+                self.assertEqual(app.selectbox(key="field_list_status").value, "오탐")
+
+    def test_festival_selector_only_where_used(self):
+        self.festivals = [dict(EVENT, festival_id=7), EVENT, dict(EVENT, festival_id=8, short_name="겨울")]
+        app = self.open()
+        app.selectbox(key="api_festival").set_value(8).run()
+        app.radio(key="api_hour").set_value(19).run()
+        renders = {"api-field": "field.render_field", "api-map": "map.render_map",
+                   "api-equipment": "equipment.render_equipment"}
+        hidden = {"api-preparation": "preparation.render_preparation", "api-results": "results.render_results",
+                  "api-statistics": "statistics.render_statistics"}
+        for page, target in hidden.items():
+            with self.subTest(page=page), patch(f"views.api_{target}") as drawn:
+                self.go(app, page)
+                app.run().run()
+                self.assertFalse([w for w in app.selectbox if w.key == "api_festival"])
+                self.assertEqual(app.radio(key="api_hour").value, 19)
+                self.assertTrue(drawn.called)
+                for back, used in renders.items():
+                    with patch(f"views.api_{used}") as shown:
+                        self.go(app, back)
+                    self.assertEqual(app.selectbox(key="api_festival").value, 8)
+                    argument = shown.call_args.args[1]
+                    self.assertEqual(argument if back == "api-equipment" else argument["festival_id"], 8)
+                    self.assertFalse(app.warning)
+        self.go(app, "")
+        self.assertEqual(app.selectbox(key="api_festival").value, 8)
 
 
 if __name__ == "__main__":

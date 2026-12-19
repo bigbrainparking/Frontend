@@ -26,6 +26,8 @@ UNCERTAIN = "처리 여부를 확인할 수 없습니다. 목록을 다시 조�
 PASSWORD_RULE = "임시 비밀번호는 8자 이상이어야 하고 확인 입력과 같아야 합니다."
 ERRORS = {400: "입력한 값을 확인해 주세요.", 403: "관리자만 처리할 수 있습니다.", 404: "없는 사용자입니다.",
           422: "입력 형식을 확인해 주세요."}
+# Optional fields that a save can clear, with the Korean object particle for the last one named.
+CLEARABLE = {"email": ("이메일", "을"), "phone": ("전화번호", "를"), "org_id": ("소속 기관", "을")}
 
 
 def _state():
@@ -247,10 +249,9 @@ def _submit_edit(revision, prefix, row, own):
     changes = {name: value for name, value in values.items() if value != (row[name] or None)}
     if not changes:
         state["notice"] = ("detail", "info", "바뀐 항목이 없습니다.", False)
-    elif None in changes.values():
-        state["notice"] = ("detail", "error", "이름, 기관, 이메일, 전화번호는 다른 값으로 바꿀 수만 있고 "
-                                              "비울 수는 없습니다.", False)
-    elif "role" in changes:
+    elif "name" in changes and values["name"] is None:
+        state["notice"] = ("detail", "error", "이름은 비울 수 없습니다.", False)
+    elif "role" in changes or None in changes.values():
         state["confirm"] = ("update", changes)
     else:
         _queue(state, "detail", "update", user_id=row["user_id"], changes=changes)
@@ -301,10 +302,17 @@ def _confirmation(state, row, revision, prefix):
         if changes.get("is_active") is False:
             text = f"{login_id} 계정을 비활성화합니다. 이 사용자는 로그인할 수 없게 됩니다."
         else:
-            text = (f'{login_id} 계정의 권한을 {ROLE_LABELS[row["role"]]}에서 '
-                    f'{ROLE_LABELS[changes["role"]]}(으)로 바꿉니다.')
-            if len(changes) > 1:
-                text += " 함께 수정한 다른 항목도 저장됩니다."
+            steps = []
+            if "role" in changes:
+                steps.append(f'{login_id} 계정의 권한을 {ROLE_LABELS[row["role"]]}에서 '
+                             f'{ROLE_LABELS[changes["role"]]}(으)로 바꿉니다.')
+            cleared = [label for name, label in CLEARABLE.items() if name in changes and changes[name] is None]
+            if cleared:
+                names = ", ".join(name for name, _ in cleared)
+                steps.append(f"{login_id} 계정의 {names}{cleared[-1][1]} 지웁니다.")
+            if len(changes) > len(cleared) + ("role" in changes):
+                steps.append("함께 수정한 다른 항목도 저장됩니다.")
+            text = " ".join(steps)
         st.warning(text)
         st.button("확인하고 저장", key=f"{prefix}-yes", type="primary", on_click=_submit_update,
                   args=(revision, row, changes))
