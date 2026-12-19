@@ -2,6 +2,7 @@
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from math import isfinite
+from re import ASCII, fullmatch
 from secrets import token_hex
 from time import monotonic
 from zoneinfo import ZoneInfo
@@ -20,6 +21,8 @@ VIOLATION_STAGES = {
 }
 
 DISTRICTS = ("동구", "서구", "남구", "북구", "광산구")
+ROLES = ("admin", "officer", "viewer")
+LOGIN_RESULTS = ("ok", "wrong_password", "no_user", "locked", "inactive")
 
 
 def require(condition):
@@ -87,9 +90,33 @@ def number(value):
 def validate_user(user):
     fields(user, int, "user_id")
     fields(user, str, "login_id role")
-    require(user["role"] in ("admin", "officer", "viewer"))
+    require(user["role"] in ROLES)
     for key, kind in (("org_id", int), ("name", str), ("org_name", str)):
         require(user.get(key) is None or type(user[key]) is kind)
+
+
+def valid_login_id(value):
+    return isinstance(value, str) and fullmatch(r"[A-Za-z0-9_.-]{3,30}", value, ASCII) is not None
+
+
+def valid_password(value):
+    return isinstance(value, str) and 8 <= len(value) <= 200
+
+
+def check_account(values):
+    """Reject bad account fields before any request. The error never carries the value."""
+    limits = {"name": 50, "email": 200, "phone": 50}
+    for key, value in values.items():
+        if key in limits:
+            valid = isinstance(value, str) and bool(value.strip()) and len(value) <= limits[key]
+        elif key == "role":
+            valid = value in ROLES
+        elif key == "org_id":
+            valid = type(value) is int and value > 0
+        else:
+            valid = key == "is_active" and type(value) is bool
+        if not valid:
+            raise ApiError(422)
 
 
 @dataclass(repr=False)
@@ -122,6 +149,8 @@ class Session:
     results: dict = field(default_factory=dict, repr=False)
     statistics: dict = field(default_factory=dict, repr=False)
     notices: dict = field(default_factory=dict, repr=False)
+    accounts: dict = field(default_factory=dict, repr=False)
+    home: dict = field(default_factory=dict, repr=False)
 
 
 class ApiRepository:
@@ -650,3 +679,108 @@ class ApiRepository:
         result = self._violation(violation_id, logs=True, body={"memo": memo.strip()})
         self._check_log(result)
         return result
+
+    def _admin(self):
+        """Every account API starts here, so other roles never send a request."""
+        current = self.session
+        if not current:
+            raise ApiError(401)
+        if current.user["role"] != "admin":
+            raise ApiError(403)
+
+    @staticmethod
+    def _positive(value):
+        if type(value) is not int or value < 1:
+            raise ApiError(422)
+
+    def users(self):
+        self._admin()
+        rows = self._protected("/api/admin/users")
+        require(isinstance(rows, list))
+        for row in rows:
+            fields(row, int, "user_id")
+            fields(row, str, "login_id role")
+            fields(row, int, "org_id", nullable=True)
+            fields(row, str, "name org_name email phone last_login_at created_at", nullable=True)
+            fields(row, bool, "is_active locked")
+            require(row["role"] in ROLES)
+            timestamp(row["last_login_at"])
+            timestamp(row["created_at"])
+        require(len({row["user_id"] for row in rows}) == len(rows))
+        return rows
+
+    def create_user(self, login_id, temp_password, name, role="officer", org_id=None, email=None, phone=None):
+        self._admin()
+        values = {key: value for key, value in (("name", name), ("role", role), ("org_id", org_id),
+                                                ("email", email), ("phone", phone))
+                  if value is not None or key in ("name", "role")}
+        check_account(values)
+        if not valid_login_id(login_id) or not valid_password(temp_password):
+            raise ApiError(422)
+        result = self._protected("/api/admin/users", expected=201, method="POST",
+                                 body={"login_id": login_id, "temp_password": temp_password, **values})
+        fields(result, int, "user_id")
+        return result["user_id"]
+
+    def update_user(self, user_id, changes):
+        """Send only changed fields. The server ignores null, so a value cannot be cleared."""
+        self._admin()
+        self._positive(user_id)
+        check_account(changes)
+        if not changes:
+            return False
+        result = self._protected(f"/api/admin/users/{user_id}", method="PATCH", body=dict(changes))
+        require(isinstance(result, dict) and result.get("status") == "ok")
+        return True
+
+    def reset_password(self, user_id, temp_password):
+        self._admin()
+        self._positive(user_id)
+        if not valid_password(temp_password):
+            raise ApiError(422)
+        result = self._protected(f"/api/admin/users/{user_id}/reset-password", method="POST",
+                                 body={"temp_password": temp_password})
+        require(isinstance(result, dict) and result.get("status") == "ok")
+
+    def orgs(self):
+        self._admin()
+        rows = self._protected("/api/admin/orgs")
+        require(isinstance(rows, list))
+        for row in rows:
+            fields(row, int, "org_id users")
+            fields(row, str, "name")
+            fields(row, str, "district", nullable=True)
+            require(row["users"] >= 0)
+        require(len({row["org_id"] for row in rows}) == len(rows))
+        return rows
+
+    def create_org(self, name, district=None):
+        self._admin()
+        if not isinstance(name, str) or not name.strip() or len(name) > 100:
+            raise ApiError(422)
+        if district is not None and (not isinstance(district, str) or not 1 <= len(district) <= 20):
+            raise ApiError(422)
+        body = {"name": name} if district is None else {"name": name, "district": district}
+        result = self._protected("/api/admin/orgs", method="POST", body=body, expected=201)
+        fields(result, int, "org_id")
+        return result["org_id"]
+
+    def login_logs(self, user_id=None, limit=100):
+        """Newest first, as the server orders them."""
+        self._admin()
+        if type(limit) is not int or not 1 <= limit <= 1000:
+            raise ApiError(422)
+        params = {"limit": limit}
+        if user_id is not None:
+            self._positive(user_id)
+            params["userId"] = user_id
+        rows = self._protected("/api/admin/login-logs", params=params)
+        require(isinstance(rows, list) and len(rows) <= limit)
+        for row in rows:
+            fields(row, int, "log_id")
+            fields(row, str, "logged_at login_id result")
+            fields(row, str, "user_name ip", nullable=True)
+            require(row["result"] in LOGIN_RESULTS)
+            timestamp(row["logged_at"])
+        require(len({row["log_id"] for row in rows}) == len(rows))
+        return rows

@@ -106,7 +106,7 @@ class MapTests(unittest.TestCase):
         user = dict(login_id="example", role="officer", must_change_password=False)
         app.session_state[AUTH] = Session(base, secrets.token_hex(16), monotonic()+600, user, INFO,
                                           notices={"count": 0, "checked": monotonic()})
-        self.http.side_effect = [response([EVENT]), response([EVENT]), response(geo(PROPS))]
+        self.http.side_effect = [response([EVENT]), response([]), response([EVENT]), response(geo(PROPS))]
         app.run()
         link = next(e.proto for e in app.sidebar if e.type == "page_link" and e.proto.page == "api-map")
         self.assertFalse(link.disabled)
@@ -117,10 +117,10 @@ class MapTests(unittest.TestCase):
         self.assertFalse(app.error)
         self.assertIn("<span>ADM-05</span>", html(app))
         self.assertIn("양림 주차장", html(app))
-        self.assertEqual(self.http.call_count, 3)
+        self.assertEqual(self.http.call_count, 4)
         app.session_state[AUTH].expires = 0
         app.run()
         self.assertNotIn(AUTH, app.session_state)
         self.assertFalse(app.sidebar.button)
         self.assertNotIn("양림 주차장", html(app))
-        self.assertEqual(self.http.call_count, 3)
+        self.assertEqual(self.http.call_count, 4)

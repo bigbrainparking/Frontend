@@ -8,7 +8,7 @@ import requests
 from streamlit.testing.v1 import AppTest
 
 from data.api_client import ApiError
-from data.api_repository import AUTH, ApiRepository, Session, VIOLATION_STAGES
+from data.api_repository import AUTH, DEMO_AT, ApiRepository, Session, VIOLATION_STAGES
 from test_api import AT, INFO, KPI, response
 from test_map import EVENT, PROPS, geo, html
 
@@ -22,7 +22,8 @@ RECORD = dict(violation_id=1, detected_at=AT, lot_id=66, lot_name="양림 주차
 def session():
     user = dict(login_id="example", role="viewer", must_change_password=False)
     return Session(BASE, secrets.token_hex(16), monotonic() + 600, user, INFO,
-                   notices={"count": 0, "checked": monotonic()})
+                   notices={"count": 0, "checked": monotonic()},
+                   home={"at": DEMO_AT, "counts": {}, "error": None})
 
 
 def timers(app):

@@ -86,7 +86,7 @@ class StatisticsTests(unittest.TestCase):
         app.session_state[AUTH].user["role"] = role
         app.run()
         links = {e.proto.page: e.proto for e in app.sidebar if e.type == "page_link"}
-        self.assertEqual(len(links), 7)
+        self.assertEqual(len(links), 8 if role == "admin" else 7)  # Account management is admin-only.
         self.assertFalse(any(link.disabled for link in links.values()))
         app._page_hash = links["api-statistics"].page_script_hash
         app.run()

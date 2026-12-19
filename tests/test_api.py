@@ -174,7 +174,7 @@ class ApiTests(unittest.TestCase):
     def test_login_ui(self):
         rows = [dict(FESTIVAL, festival_id=i, name=str(i)) for i in range(1, 24)]
         self.http.side_effect = [response(self.payload), response({"status": "ok"}),
-                                 response(INFO), response({"count": 0}), response(rows)]
+                                 response(INFO), response({"count": 0}), response(rows), response([])]
         app = AppTest.from_file("../app.py", default_timeout=15).run()
         app.text_input[0].input("example")
         app.text_input[1].input(self.secret)
@@ -217,7 +217,7 @@ class ApiTests(unittest.TestCase):
                 dict(FESTIVAL, festival_id=2, status="종료", d_day=-30, name="가을",
                      start_date="2026-11-24", end_date="2026-11-25")]
         updated = [dict(rows[1], status="진행중", d_day=0), dict(rows[0], d_day=-27), rows[2]]
-        app = self._home(INFO, rows, rows, updated)
+        app = self._home(INFO, rows, [], rows, [], updated, [])
         html = "".join(h.value for h in app.get("html"))
         for value in ("ADM-01", "dashboard-brand", "18:00 KST", "500m", "D-4", "가을"):
             self.assertIn(value, html)
@@ -229,7 +229,8 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(any("19:00 KST" in h.value for h in app.get("html")))
         app.date_input[0].set_value(date(2026, 12, 28)).run()
         self.assertFalse(app.exception)
-        self.assertEqual(self.http.call_args.kwargs["params"], {"today": "2026-12-28"})
+        self.assertEqual(self.http.call_args_list[-2].kwargs["params"], {"today": "2026-12-28"})
+        self.assertEqual(self.http.call_args.kwargs["params"], {"at": "2026-12-28T19:00:00+09:00", "radius": 500})
         self.assertEqual(app.dataframe[0].value.iloc[0]["D-day"], "D-day")
         self.assertEqual(app.selectbox[0].value, 23)
         mock_repo.assert_not_called()

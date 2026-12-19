@@ -3667,3 +3667,26 @@ ul.device-history {
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
+
+/* ADMIN 계정 관리 (API 모드). 상세 패널은 ADM-07 드로어 스타일을 함께 사용합니다. */
+.st-key-dashboard-menu .st-key-navigation-accounts { row-gap: 4px; }
+.st-key-accounts-page { gap: 16px; color: var(--dashboard-ink); }
+.st-key-accounts-page .accounts-title h1 {
+    margin: 0 0 4px;
+    padding: 0;
+    font-size: var(--dashboard-title-size);
+    font-weight: 700;
+    line-height: var(--dashboard-title-line);
+}
+.st-key-accounts-page .accounts-title p { margin: 0; color: var(--dashboard-muted); }
+.st-key-accounts-page [class*="st-key-accounts-panel-"] {
+    padding: var(--dashboard-card-padding);
+    background: var(--dashboard-surface);
+    border: 1px solid var(--dashboard-line);
+    border-radius: var(--dashboard-radius);
+    box-shadow: var(--dashboard-card-shadow);
+    min-width: 0;
+}
+[data-testid="stDialog"]:has(.st-key-equipment-drawer .st-key-accounts-detail) [role="dialog"] > button[aria-label="Close"] + *::before {
+    content: "ADMIN";
+}
