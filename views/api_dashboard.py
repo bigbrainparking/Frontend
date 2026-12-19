@@ -5,8 +5,15 @@ from html import escape
 import streamlit as st
 
 from components.cards import stage_card, status_card
+from components.icons import icon_url
 from components.layout import MENU_GROUPS, SHELL_ICONS, STYLE_PATH, WEEKDAYS, _render_brand
 from data.api_repository import DEMO_AT, DEMO_ID, RADIUS, SEOUL, ApiRepository, Session, timestamp
+
+# Entrypoint widgets that the account page does not draw but must not reset.
+SHARED_KEYS = ("api_day", "api_hour", "api_festival")
+ACCOUNT_ICON = ('<style>.st-key-dashboard-menu [class*="st-key-menu-accounts"] {'
+                f'--menu-art: url("{icon_url("users", "#BBC8E0")}");'
+                f'--menu-selected-art: url("{icon_url("users", "#91BEFF")}");}}</style>')
 
 
 def d_day(days: int) -> str:
@@ -29,6 +36,13 @@ def _sidebar(pages, active_page, repo, user):
                         with st.container(key=f"menu-{name}{suffix}", gap=None):
                             st.page_link(pages.get(name, pages["home"]), label="홈" if name == "home" else title,
                                          disabled=name not in pages, width="stretch")
+            if user["role"] == "admin":
+                with st.container(key="navigation-accounts"):
+                    st.html(ACCOUNT_ICON)
+                    st.html('<p class="dashboard-menu-group">관리자</p>')
+                    suffix = "-selected" if pages["accounts"].url_path == active_page.url_path else ""
+                    with st.container(key=f"menu-accounts{suffix}", gap=None):
+                        st.page_link(pages["accounts"], label="계정 관리", width="stretch")
         with st.container(key="dashboard-sidebar-footer"):
             st.html(f'<p class="dashboard-sidebar-note">{escape(user["login_id"])} · '
                     f'{escape(user["role"])}<br>서버 데이터 · 분석용 기록 포함</p>')
@@ -56,6 +70,20 @@ def _header(start, end, route, repo, pages):
                                 format_func=lambda h: f"{h:02}:00" + (" · AI 테스트" if h == 19 else " · 기본"))
         notification_bell(repo, pages["field"], route == "field")
     return datetime.combine(day, time(hour), tzinfo=SEOUL)
+
+
+def _accounts(page, repo, current, field_page):
+    """No festival, date or public API is needed here."""
+    from views.api_notifications import notification_bell
+    for key in SHARED_KEYS:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+    with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
+        st.html('<div class="dashboard-page-title"><span>ADMIN</span><strong>계정 관리</strong></div>')
+        st.html('<span class="dashboard-demo-tag">서버 데이터 · 실시간 아님</span>')
+        if current.user["role"] == "admin":
+            notification_bell(repo, field_page, False)
+    page.run()
 
 
 def _cards(rows, at):
@@ -128,6 +156,10 @@ def render_api_home(repo: ApiRepository, current: Session):
         from views.api_statistics import render_statistics
         render_statistics(repo, rows, at.date(), start.date())
 
+    def accounts():
+        from views.api_accounts import render_accounts
+        render_accounts(repo)
+
     st.html(STYLE_PATH)
     st.html(SHELL_ICONS)
     pages = {
@@ -138,10 +170,17 @@ def render_api_home(repo: ApiRepository, current: Session):
         "results": st.Page(results, title="운영 결과", url_path="api-results"),
         "equipment": st.Page(equipment, title="장비 현황", url_path="api-equipment"),
         "stats": st.Page(statistics, title="전체 통계", url_path="api-statistics"),
+        # Registered for every role so that a direct link explains itself.
+        "accounts": st.Page(accounts, title="계정 관리", url_path="api-accounts"),
     }
     page = st.navigation(list(pages.values()), position="hidden")
     route = next(key for key, item in pages.items() if item.url_path == page.url_path)
+    if route != "accounts":
+        current.accounts.clear()  # Personal data and drafts do not outlive the page.
     _sidebar(pages, page, repo, current.user)
+    if route == "accounts":
+        _accounts(page, repo, current, pages["field"])
+        return
     if current.info is None:
         current.info = repo.data_info()
     start, end = (timestamp(current.info[k]) for k in ("occupancy_from", "occupancy_to"))
