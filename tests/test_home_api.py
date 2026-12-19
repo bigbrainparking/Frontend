@@ -149,13 +149,16 @@ class HomeTests(unittest.TestCase):
         started = event(1, "2026-12-23", "진행중")
         today = event(2, "2026-12-24", "진행중")
         last, outside = event(3, "2027-02-07", "예정"), event(4, "2027-02-08", "예정")  # 45 and 46 days.
-        near = event(5, "2026-12-28", "예정")
-        for rows, expected, days in (([outside, last, near, today, started], [2, 5, 3], 0), ([last, near], [5, 3], 4),
-                                     ([last, outside], [3], 45), ([outside, started], [], None)):
+        near = event(5, "2026-12-25", "예정")
+        for rows, expected, days in (([outside, last, near, today, started], [5, 3], 1), ([last, outside], [3], 45),
+                                     ([outside, started, today], [], None)):
             with self.subTest(expected=expected):
                 self.festivals = rows
                 app = self.open()
-                card = html(app).split("진행 중인 행사")[0]
+                card, rest = html(app).split("진행 중인 행사", 1)
+                # A festival starting today is ongoing only.
+                self.assertNotIn("축제2", card)
+                self.assertEqual("축제2" in rest.split("종료 행사")[0], today in rows)
                 self.assertIn(f'<p class="home-stage-value">{len(expected)}<small>', card)
                 if expected:
                     self.assertIn(f">D-{days}</span>", card)

@@ -71,6 +71,8 @@ class AccountTests(unittest.TestCase):
         if method == "PATCH":
             row = next(row for row in self.users if path == f'{USERS}/{row["user_id"]}')
             row.update(kwargs["json"])
+            if "org_id" in kwargs["json"]:
+                row["org_name"] = next((o["name"] for o in self.orgs if o["org_id"] == row["org_id"]), None)
         else:
             self.assertEqual(method, "POST")
             self.assertTrue(path.endswith("/reset-password"))
@@ -113,6 +115,15 @@ class AccountTests(unittest.TestCase):
         button(app, label).click().run()
         self.assertFalse(app.exception)
         return app
+
+    def clear_org(self, app):
+        """Submit the form as a browser does. AppTest cannot send an option whose value is None."""
+        chosen = [w for w in app.selectbox if w.label == "기관"][-1]
+        button(app, "변경 저장").click()
+        states = app._tree.get_widget_states()
+        next(w for w in states.widgets if w.id == chosen.id).string_value = "선택 안 함"
+        app._run(widget_state=states)
+        self.assertFalse(app.exception)
 
     @staticmethod
     def field(app, label):
@@ -212,7 +223,8 @@ class AccountTests(unittest.TestCase):
         bad += [lambda v=v: repo.create_user("officer9", v, "이름") for v in ("a" * 7, "a" * 201, None)]
         bad += [lambda v=v: repo.create_user("officer9", self.secret, v) for v in ("", " ", "a" * 51, None)]
         bad += [lambda v=v: repo.update_user(2, v) for v in (
-            {"role": "root"}, {"org_id": None}, {"org_id": True}, {"is_active": 1}, {"email": None}, {"login_id": "x"})]
+            {"role": "root"}, {"role": None}, {"org_id": 0}, {"org_id": True}, {"is_active": 1}, {"is_active": None}, {"email": ""},
+            {"name": None}, {"login_id": "x"})]
         bad += [lambda: repo.create_user(*good, role="root"), lambda: repo.update_user(0, {"name": "이름"}),
                 lambda: repo.reset_password(2, "short"), lambda: repo.reset_password(True, self.secret),
                 lambda: repo.create_org(" "), lambda: repo.create_org("a" * 101), lambda: repo.create_org("기관", ""),
@@ -271,9 +283,9 @@ class AccountTests(unittest.TestCase):
         self.calls.clear()
         self.click(app, "변경 저장")
         self.assertIn("바뀐 항목이 없습니다.", self.alerts(app))
-        self.fill(app, phone="")
+        self.fill(app, name=" ", phone="")
         self.click(app, "변경 저장")
-        self.assertIn("비울 수는 없습니다", self.alerts(app))
+        self.assertIn("이름은 비울 수 없습니다.", self.alerts(app))
         self.assertFalse(self.calls)
         self.fill(app, name="새 이름", phone="000-0000-0002", org=8)
         self.click(app, "변경 저장")
@@ -281,6 +293,56 @@ class AccountTests(unittest.TestCase):
         self.assertEqual(self.gets(), [USERS, ORGS])
         self.assertIn("변경 내용을 저장했습니다.", self.alerts(app))
         self.assertIn("새 이름", html(app))
+
+    def test_clearing_needs_confirmation(self):
+        both = "officer1 계정의 이메일, 전화번호를 지웁니다."
+        role = "officer1 계정의 권한을 담당 공무원에서 조회 전용(으)로 바꿉니다. officer1 계정의 전화번호를 지웁니다."
+        for values, message, body, lists in (
+                (dict(email=""), "officer1 계정의 이메일을 지웁니다.", {"email": None}, [USERS]),
+                (dict(org=None), "officer1 계정의 소속 기관을 지웁니다.", {"org_id": None}, [USERS, ORGS]),
+                (dict(email=" ", phone=""), both, {"email": None, "phone": None}, [USERS]),
+                (dict(role="viewer", phone=""), role, {"role": "viewer", "phone": None}, [USERS]),
+                (dict(name="새 이름", phone=""), "함께 수정한 다른 항목도 저장됩니다.",
+                 {"name": "새 이름", "phone": None}, [USERS])):
+            with self.subTest(body=body):
+                self.users[1] = user(2, "officer1", org_id=7, org_name="테스트 기관")
+                app = self.select(self.open(), 1)
+                self.calls.clear()
+                if "org" in values:
+                    self.clear_org(app)
+                else:
+                    self.fill(app, **values)
+                    self.click(app, "변경 저장")
+                self.assertIn(message, " ".join(w.value for w in app.warning).replace("\\", ""))
+                self.assertFalse(self.calls)
+                self.click(app, "취소")
+                self.assertFalse(self.calls)
+                self.click(app, "변경 저장")
+                self.click(app, "확인하고 저장")
+                self.assertEqual(self.writes(), [("PATCH", USERS + "/2", body)])
+                self.assertEqual(self.gets(), lists)
+                self.assertIn("변경 내용을 저장했습니다.", self.alerts(app))
+                if "org_id" in body:
+                    self.assertIn("<span>기관</span><b>기관 없음</b>", html(app))
+                if "email" in body:
+                    self.assertIn("<span>이메일</span><b>미등록</b>", html(app))
+        # A missing name does not block other fields.
+        self.users[1] = user(2, "officer1", name=None)
+        app = self.select(self.open(), 1)
+        self.fill(app, phone="000-0000-0009")
+        self.click(app, "변경 저장")
+        self.assertEqual(self.writes(), [("PATCH", USERS + "/2", {"phone": "000-0000-0009"})])
+        # An uncertain result is reported and never sent again.
+        self.users[1] = user(2, "officer1")
+        self.failure["PATCH", USERS + "/2"] = requests.Timeout()
+        app = self.select(self.open(), 1)
+        self.calls.clear()
+        self.fill(app, email="")
+        self.click(app, "변경 저장")
+        self.click(app, "확인하고 저장")
+        app.run().run()
+        self.assertIn(UNCERTAIN, self.alerts(app))
+        self.assertEqual(self.calls, [("PATCH", USERS + "/2", {"email": None})])
 
     def test_role_and_active_need_confirmation(self):
         app = self.select(self.open(), 1)

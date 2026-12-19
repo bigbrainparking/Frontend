@@ -12,8 +12,11 @@ from views.api_field import _session, _shortage
 
 
 def upcoming_festivals(festivals, day):
-    """Festivals starting 0 to 45 days after the day, soonest first. ADM-01 counts the same list."""
-    return sorted((f for f in festivals if 0 <= (date.fromisoformat(f["start_date"]) - day).days <= 45),
+    """Festivals starting 1 to 45 days after the day, soonest first. ADM-01 counts the same list.
+
+    A festival that starts on the day is already ongoing, so it is not upcoming.
+    """
+    return sorted((f for f in festivals if 1 <= (date.fromisoformat(f["start_date"]) - day).days <= 45),
                   key=lambda f: f["start_date"])
 
 
