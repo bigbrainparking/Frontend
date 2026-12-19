@@ -12,6 +12,10 @@ DEMO_AT = datetime(2026, 12, 24, 18, tzinfo=SEOUL)
 DEMO_ID = 23
 RADIUS = 500
 AUTH = "_api_auth"
+VIOLATION_STAGES = {
+    "미처리": "미확인", "확인중": "확인중", "정상이용": "완료",
+    "계도": "완료", "과태료부과": "완료", "오탐": "완료",
+}
 
 
 def require(condition):
@@ -59,6 +63,7 @@ class Session:
     expires: float
     user: dict
     info: dict | None = None
+    field_map: tuple[int, datetime, dict] | None = field(default=None, repr=False)
 
 
 class ApiRepository:
@@ -191,3 +196,30 @@ class ApiRepository:
             require(len(coords) == 2 and all(number(v) for v in coords))
             require(-180 <= coords[0] <= 180 and -90 <= coords[1] <= 90)
         return geo  # GeoJSON [longitude, latitude] until the Kakao rendering boundary.
+
+    def list_violations(self, festival_id=DEMO_ID, at=DEMO_AT, radius=RADIUS, *,
+                        status=None, limit=50, offset=0):
+        """Selected KST day through the fixed demo time, newest first."""
+        params = self._params(festival_id, at, radius)
+        if (type(limit) is not int or not 1 <= limit <= 500
+                or type(offset) is not int or offset < 0):
+            raise ApiError(422)
+        if status is not None:
+            if not isinstance(status, str) or status not in VIOLATION_STAGES:
+                raise ApiError(422)
+            params["status"] = status
+        start = at.astimezone(SEOUL).replace(hour=0, minute=0, second=0, microsecond=0)
+        params.update({"festivalId": festival_id, "from": start.isoformat(),
+                       "to": params.pop("at"), "limit": limit, "offset": offset})
+        rows = self._protected("/api/admin/violations", params=params)
+        require(isinstance(rows, list) and len(rows) <= limit)
+        for row in rows:
+            fields(row, int, "violation_id lot_id")
+            fields(row, str, "detected_at violation_type status detected_by")
+            fields(row, str, "lot_name ended_at", nullable=True)
+            fields(row, int, "slot_no distance_m duration_min", nullable=True)
+            fields(row, bool, "ongoing")
+            timestamp(row["detected_at"])
+            timestamp(row["ended_at"])
+            require(row["status"] in VIOLATION_STAGES)
+        return rows

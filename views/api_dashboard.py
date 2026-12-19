@@ -38,10 +38,11 @@ def _sidebar(pages, active_page, repo, user):
             st.rerun()
 
 
-def _header(start, end, is_map):
+def _header(start, end, route):
     default = max(start.date(), min(end.date(), DEMO_AT.date()))
     with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
-        code, title = ("ADM-05", "관리 지도") if is_map else ("ADM-01", "메인 대시보드")
+        code, title = {"home": ("ADM-01", "메인 대시보드"), "field": ("ADM-03", "현장 관리"),
+                       "map": ("ADM-05", "관리 지도")}[route]
         st.html(f'<div class="dashboard-page-title"><span>{code}</span><strong>{title}</strong></div>')
         st.html('<span class="dashboard-demo-tag">서버 데이터 · 실시간 아님</span>')
         with st.container(key="dashboard-date-control", width="content", gap=None):
@@ -103,14 +104,19 @@ def render_api_home(repo: ApiRepository, current: Session):
         from views.api_map import render_map
         render_map(repo, festival, at)
 
+    def field():
+        from views.api_field import render_field
+        render_field(repo, festival, at)
+
     st.html(STYLE_PATH)
     st.html(SHELL_ICONS)
     pages = {
         "home": st.Page(dashboard, title="홈 대시보드", default=True),
+        "field": st.Page(field, title="현장 관리", url_path="api-field"),
         "map": st.Page(management, title="관리 지도", url_path="api-map"),
     }
     page = st.navigation(list(pages.values()), position="hidden")
-    is_map = page.url_path == "api-map"
+    route = next(key for key, item in pages.items() if item.url_path == page.url_path)
     _sidebar(pages, page, repo, current.user)
     if current.info is None:
         current.info = repo.data_info()
@@ -118,7 +124,7 @@ def render_api_home(repo: ApiRepository, current: Session):
     if start is None or end is None:
         st.info("점유 데이터 조회 기간이 제공되지 않았습니다.")
         return
-    at = _header(start, end, is_map)
+    at = _header(start, end, route)
     rows = repo.festivals(at.date())
     if repo.session is None:
         st.rerun()
@@ -127,10 +133,10 @@ def render_api_home(repo: ApiRepository, current: Session):
         return
     if not start <= at <= end:
         st.warning("선택 시각은 점유 데이터 범위 밖입니다. 축제 일정만 표시합니다.")
-        if is_map:
+        if route != "home":
             return
     # Widgets in the entrypoint keep their values across page switches.
-    if not is_map:
+    if route == "home":
         _cards(rows, at)
     by_id = {r["festival_id"]: r for r in rows}
     ids = list(by_id)

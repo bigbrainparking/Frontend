@@ -72,16 +72,16 @@ def select_marker(component_key, picker, lots):
         st.session_state[picker] = lot_id
 
 
-@st.fragment
-def _workspace(festival, at, lots):
-    context = f"{festival['festival_id']}-{at:%Y%m%d%H%M}"
+def render_workspace(festival, at, lots, *, field=False):
+    context = f"{'field' if field else 'map'}-{festival['festival_id']}-{at:%Y%m%d%H%M}"
     picker, component_key = f"lot-{context}", f"kakao-{context}"
     selected = st.session_state.get(picker)
     if selected not in lots:
         selected = next(iter(lots), None)
         st.session_state[picker] = selected
-    left, right = st.container(key="management-map-workspace").columns([1.8, 1], gap="small")
-    with left, st.container(key="management-map-canvas", gap=None):
+    grid = st.container(key="field-grid" if field else "management-map-workspace")
+    left, right = grid.columns([1.4 if field else 1.8, 1], gap="small")
+    with left, st.container(key="field-map-card" if field else "management-map-canvas", gap=None):
         sdk_key = os.getenv("KAKAO_MAP_JS_KEY", "").strip()
         lon, lat = festival["lon"], festival["lat"]
         if not sdk_key:
@@ -92,7 +92,7 @@ def _workspace(festival, at, lots):
             markers = [dict(id=i, name=p["name"], coords=p["coords"], status=p["status"],
                             color=COLORS.get(p["status"], COLORS["정보없음"])) for i, p in lots.items()]
             _canvas(key=component_key, height="content", width="stretch",
-                    data=dict(sdkKey=sdk_key, center=[lon, lat], radius=RADIUS,
+                    data=dict(sdkKey=sdk_key, center=[lon, lat], radius=RADIUS, context=context,
                               name=festival["short_name"], lots=markers, selected=selected),
                     on_lot_change=lambda: select_marker(component_key, picker, lots))
     with right, st.container(key="management-map-detail"):
@@ -109,6 +109,11 @@ def _workspace(festival, at, lots):
             count = sum(p["status"] == status for p in lots.values())
             st.html(f'<div style="display:flex;justify-content:space-between;font-size:14px">'
                     f'<span><b style="color:{color}">●</b> {status}</span><b>{count}곳</b></div>')
+
+
+@st.fragment
+def _workspace(festival, at, lots):
+    render_workspace(festival, at, lots)
 
 
 def render_map(repo, festival, at):

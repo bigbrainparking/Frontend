@@ -26,7 +26,19 @@ function loadMaps(key) {
 function draw(maps, host, data, select) {
     const point = ([lon, lat]) => new maps.LatLng(lat, lon);
     const center = point(data.center);
-    const map = new maps.Map(host, {center, level: 4});
+    // A fragment may remount its DOM. Keep only the last public viewport in this tab.
+    const saved = window.parkingViewport?.context === data.context ? window.parkingViewport : null;
+    const map = new maps.Map(host, {center: saved ? point(saved.coords) : center, level: saved?.level ?? 4});
+    let previousSelection = saved?.selected ?? data.selected;
+    function remember() {
+        if (!host.isConnected) return;
+        const pos = map.getCenter();
+        window.parkingViewport = {
+            context: data.context, coords: [pos.getLng(), pos.getLat()],
+            level: map.getLevel(), selected: previousSelection
+        };
+    }
+    maps.event.addListener(map, "idle", remember);
     map.addControl(new maps.ZoomControl(), maps.ControlPosition.RIGHT);
     const circle = new maps.Circle({
         map, center, radius: data.radius, strokeWeight: 2, strokeColor: "#1F5BFF",
@@ -34,7 +46,7 @@ function draw(maps, host, data, select) {
     });
     const bounds = circle.getBounds();
     const markers = new Map();
-    for (const lot of data.lots) {
+    function addMarker(lot) {
         const position = point(lot.coords);
         bounds.extend(position);
         const button = document.createElement("button");
@@ -46,8 +58,9 @@ function draw(maps, host, data, select) {
         button.setAttribute("aria-label", button.title);
         button.onclick = () => select(lot.id);
         const overlay = new maps.CustomOverlay({map, position, content: button, clickable: true});
-        markers.set(lot.id, {button, overlay, position});
+        markers.set(lot.id, {button, overlay, position, coords: lot.coords});
     }
+    data.lots.forEach(addMarker);
     const label = document.createElement("div");
     label.className = "parking-kakao-venue";
     label.textContent = "⚑ " + data.name;
@@ -58,20 +71,46 @@ function draw(maps, host, data, select) {
         width = host.clientWidth;
         height = host.clientHeight;
         map.relayout();
-        map.setBounds(bounds, 56, 44, 48, 44);
     }
     fit();
+    if (!saved) map.setBounds(bounds, 56, 44, 48, 44);
     const observer = new ResizeObserver(fit);
     observer.observe(host);
     return {
         observer,
-        highlight(id) {
+        update(lots, id) {
+            const ids = new Set(lots.map(lot => lot.id));
+            for (const [key, marker] of markers) {
+                if (!ids.has(key)) {
+                    marker.overlay.setMap(null);
+                    markers.delete(key);
+                }
+            }
+            for (const lot of lots) {
+                const marker = markers.get(lot.id);
+                if (!marker) {
+                    addMarker(lot);
+                    continue;
+                }
+                if (lot.coords.some((v, i) => v !== marker.coords[i])) {
+                    marker.position = point(lot.coords);
+                    marker.coords = lot.coords;
+                    marker.overlay.setPosition(marker.position);
+                }
+                marker.button.style.backgroundColor = lot.color;
+                marker.button.title = lot.name + " · " + lot.status;
+                marker.button.setAttribute("aria-label", marker.button.title);
+            }
             for (const [key, marker] of markers) {
                 const active = key === id;
                 marker.button.setAttribute("aria-pressed", String(active));
                 marker.overlay.setZIndex(active ? 4 : 1);
-                if (active && !map.getBounds().contain(marker.position)) map.panTo(marker.position);
+                if (active && previousSelection !== id && !map.getBounds().contain(marker.position)) {
+                    map.panTo(marker.position);
+                }
             }
+            previousSelection = id;
+            remember();
         }
     };
 }
@@ -81,7 +120,7 @@ export default function ({parentElement, data, setTriggerValue}) {
     const version = Symbol();
     host.renderVersion = version;
     host.selectLot = id => setTriggerValue("lot", id);
-    const signature = JSON.stringify([data.center, data.name, data.radius, data.lots]);
+    const signature = JSON.stringify([data.context, data.center, data.name, data.radius]);
     loadMaps(data.sdkKey).then(maps => {
         if (host.renderVersion !== version || !host.isConnected) return;
         if (host.signature !== signature) {
@@ -92,7 +131,7 @@ export default function ({parentElement, data, setTriggerValue}) {
         } else {
             host.scene.observer.observe(host);
         }
-        host.scene.highlight(data.selected);
+        host.scene.update(data.lots, data.selected);
     }).catch(() => {
         if (host.renderVersion !== version) return;
         host.scene?.observer.disconnect();
