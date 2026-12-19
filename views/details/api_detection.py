@@ -11,6 +11,13 @@ from views.details.detection import _information_card, _render_image
 STAGES = {"unc": "미확인", "prog": "확인 진행 중", "done": "확인 완료"}
 RESULTS = tuple(status for status, group in VIOLATION_STAGES.items() if group == "완료")
 
+EVIDENCE = {"image": "증거 사진", "video": "증거 영상"}
+EVIDENCE_ERRORS = {
+    403: "열람 권한이 없습니다.", 404: "증거 파일이 없습니다.",
+    "invalid": "증거 파일 형식을 확인할 수 없습니다.",
+    "timeout": "증거 파일을 불러오지 못했습니다.", "network": "증거 파일을 불러오지 못했습니다.",
+}
+
 
 def _stage(status):
     return {"미처리": "unc", "확인중": "prog"}.get(status, "done")
@@ -39,7 +46,56 @@ def _error(error, operation):
         st.error(f"{operation} 실패 · {message.get(error.code, str(error))}")
 
 
-def _information(row):
+def _evidence(review, kind, slot, *, loading=False):
+    """Draw one evidence slot from session state. This never performs a request."""
+    path = review.detail[f"{kind}_path"]
+    if review.media.get(kind, (path,))[0] != path:
+        del review.media[kind]
+    if not path:
+        if kind == "image":
+            with slot.container():
+                _render_image(None)
+        return
+    name = EVIDENCE[kind]
+    content = review.media.get(kind, (path, None))[1]
+    with slot.container(gap="xsmall"):
+        if loading:
+            st.button(f"{name} 불러오는 중…", key=f"{review.key}-{kind}-loading", disabled=True, width="stretch")
+            return
+        if isinstance(content, bytes):
+            try:
+                with st.container(key=f"adm04-{kind}", gap=None):
+                    if kind == "image":
+                        st.image(content, width="stretch")
+                    else:
+                        st.video(content, format="video/mp4")
+                st.caption("차량번호가 포함된 증거 자료입니다. 화면 캡처·외부 공유에 주의하세요.")
+                return
+            except Exception:  # Undecodable bytes must not break the drawer.
+                content = EVIDENCE_ERRORS["invalid"]
+                review.media[kind] = (path, content)
+        if content:
+            st.error(content)
+        else:
+            st.html(f'<div class="adm04-image-empty"><p>{name} · 버튼을 누르면 불러옵니다</p></div>')
+        _button(review, kind, "다시 시도" if content else f"{name} 보기")
+
+
+def _load_evidence(repo, review, kind, slot):
+    path = review.detail[f"{kind}_path"]
+    try:
+        result = repo.violation_media(review.violation_id, kind)
+    except ApiError as error:
+        if error.code == 401:
+            _error(error, EVIDENCE[kind])
+        result = EVIDENCE_ERRORS.get(error.code, str(error))
+    # Store before any Streamlit call, so an interrupting rerun cannot lose the result.
+    review.media[kind] = (path, result)
+    _evidence(review, kind, slot)
+
+
+def _information(review, action):
+    row = review.detail
     with st.container(key="adm04-header", gap="xsmall"):
         title, badge = st.columns([3, 1.3], gap="xsmall", vertical_alignment="center")
         title.html('<div class="adm04-header-text"><h2>위반 의심 상세</h2>'
@@ -47,11 +103,10 @@ def _information(row):
         with badge:
             review_badge(_stage(row["status"]))
     st.html('<p class="adm04-notice">위반 의심 기록입니다. 처리 결과는 담당자가 확인한 후 기록합니다.</p>')
-    if row["image_path"]:
-        st.html('<div class="adm04-image-empty"><p>탐지 이미지 · 인증된 열람 방식 준비 중</p></div>')
-    else:
-        _render_image(None)
-    video = "인증된 열람 방식 준비 중" if row["video_path"] else "미제공"
+    slots = {kind: st.empty() for kind in EVIDENCE}
+    for kind, slot in slots.items():
+        _evidence(review, kind, slot, loading=action == kind)
+    video = "제공" if row["video_path"] else "미제공"
     source = {"ai": "AI", "officer": "공무원", "dummy": "분석용"}.get(row["detected_by"], row["detected_by"])
     handler = row["handled_by_name"] or (f'담당자 #{row["handled_by"]}' if row["handled_by"] is not None else "미제공")
     location = " · ".join(x for x in (row["district"], row["address"]) if x)
@@ -74,6 +129,7 @@ def _information(row):
         + card("◎", "AI 신뢰도 · 장비 정보", "미제공", f"영상 · {video}")
         + '</div>'
     )
+    return slots
 
 
 def _history(logs):
@@ -102,7 +158,7 @@ def _queue(key, revision, action):
 def _button(review, action, label, disabled=False):
     args = (review.key, review.revision, action)
     st.button(label, key=f"{review.key}-{action}-{review.revision}", disabled=disabled,
-              on_click=_queue, args=args, type="secondary" if action == "refresh" else "primary")
+              on_click=_queue, args=args, type="primary" if action in ("status", "note") else "secondary")
 
 
 def _controls(repo, review, action):
@@ -171,7 +227,7 @@ def show_detail(repo):
             _error(error, "상세 조회")
             _button(review, "refresh", "서버 기록 다시 조회")
             return
-        _information(review.detail)
+        slots = _information(review, action)
         if current.user["role"] in ("admin", "officer"):
             _controls(repo, review, action)
         else:
@@ -183,3 +239,6 @@ def show_detail(repo):
         except ApiError as error:
             _error(error, "처리 이력 조회")
         _button(review, "refresh", "서버 기록 다시 조회")
+        # Last, so a slow file never holds back the form or the history.
+        if action in slots and review.detail[f"{action}_path"]:
+            _load_evidence(repo, review, action, slots[action])

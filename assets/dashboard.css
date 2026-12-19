@@ -3442,6 +3442,11 @@ ul.device-history {
 .adm04-image-empty span { font-size: 1.25rem; }
 .adm04-image-empty p { margin: 0; font-size: .875rem; }
 
+.st-key-adm04-video video {
+    max-height: 240px;
+    border-radius: var(--dashboard-control-radius);
+}
+
 .st-key-adm04-image img {
     max-height: 240px;
     object-fit: contain;

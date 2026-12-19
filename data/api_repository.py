@@ -46,6 +46,16 @@ def timestamp(value):
     return parsed.astimezone(SEOUL)
 
 
+def media_path(value, kind):
+    """Encode a server-provided evidence path, rejecting anything but a plain relative file."""
+    suffixes = {"image": (".jpg", ".jpeg", ".png"), "video": (".mp4",)}
+    require(kind in suffixes and isinstance(value, str) and value.isprintable())
+    require(not any(mark in value for mark in ("\\", "://", "?", "#")))
+    require(not any(part in ("", ".", "..") for part in value.split("/")))
+    require(value.lower().endswith(suffixes[kind]))
+    return "/api/admin/media/" + quote(value, safe="/")
+
+
 def number(value):
     return type(value) in (float, int) and isfinite(value)
 
@@ -69,6 +79,8 @@ class Review:
     revision: int = 0
     memo_version: int = 0
     notice: str = ""
+    # kind -> (source path, received bytes or error message). Dies with this review.
+    media: dict[str, tuple[str, bytes | str]] = field(default_factory=dict)
 
 
 @dataclass
@@ -116,14 +128,14 @@ class ApiRepository:
         self.state[AUTH] = Session(self.client.base, token, started + result["expires_in"], user)
         return user
 
-    def _protected(self, path, **kwargs):
+    def _protected(self, path, *, send=None, **kwargs):
         current = self.session
         if not current:
             raise ApiError(401)
         if current.user["must_change_password"] and not path.startswith("/api/auth/"):
             raise ApiError(403)
         try:
-            result = self.client.request(path, token=current.token, **kwargs)
+            result = (send or self.client.request)(path, token=current.token, **kwargs)
         except ApiError as error:
             if error.code == 401:
                 self.logout()
@@ -425,6 +437,16 @@ class ApiRepository:
         timestamp(row["detected_at"])
         timestamp(row["ended_at"])
         return row
+
+    def violation_media(self, violation_id, kind):
+        """Evidence bytes; the path comes only from the currently opened detail response."""
+        current = self.session
+        if not current:
+            raise ApiError(401)
+        review = current.review
+        require(review and review.violation_id == violation_id and review.detail)
+        path = media_path(review.detail.get(f"{kind}_path"), kind)
+        return self._protected(path, send=self.client.request_media, kind=kind)
 
     def set_violation_status(self, violation_id, status):
         if not isinstance(status, str) or status not in VIOLATION_STAGES:
