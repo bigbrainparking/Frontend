@@ -61,7 +61,7 @@ class AccountTests(unittest.TestCase):
             return response({"detail": "서버 내부 문구"}, failure)
         if method == "GET":
             return response({USERS: self.users, ORGS: self.orgs, LOGS: self.logs,
-                             "/api/festivals": [EVENT]}[path])
+                             "/api/festivals": [EVENT], "/api/admin/devices": []}[path])
         if path == USERS:
             self.users.append(user(9, kwargs["json"]["login_id"]))
             return response({"user_id": 9}, 201)

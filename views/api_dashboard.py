@@ -7,6 +7,7 @@ import streamlit as st
 from components.cards import stage_card, status_card
 from components.icons import icon_url
 from components.layout import MENU_GROUPS, SHELL_ICONS, STYLE_PATH, WEEKDAYS, _render_brand
+from data.api_client import ApiError
 from data.api_repository import DEMO_AT, DEMO_ID, RADIUS, SEOUL, ApiRepository, Session, timestamp
 
 # Entrypoint widgets that the account page does not draw but must not reset.
@@ -86,7 +87,23 @@ def _accounts(page, repo, current, field_page):
     page.run()
 
 
-def _cards(rows, at):
+def _equipment_counts(repo, state, at):
+    """Status counts of every device, requested once per visit and reference time."""
+    if state.get("at") != at:
+        try:
+            devices, error = repo.devices(None, at), None
+        except ApiError as failure:
+            from views.api_field import _session
+            _session(repo)  # Returns to the login screen after a 401.
+            devices, error = [], str(failure)
+        # Devices without a status are not installed yet. No status at all means no data, not zero.
+        statuses = [row["status"] for row in devices if row["status"] is not None]
+        state.update(at=at, error=error,
+                     counts={code: statuses.count(code) for code in ("warn", "unk")} if statuses else {})
+    return state["counts"], state["error"]
+
+
+def _cards(rows, at, pages, repo, state, *, in_range):
     upcoming = sorted((r for r in rows if r["status"] == "예정"), key=lambda r: r["start_date"])
     ongoing = [r for r in rows if r["status"] == "진행중"]
     ended = sorted((r for r in rows if r["status"] == "종료"), key=lambda r: r["end_date"], reverse=True)
@@ -98,24 +115,32 @@ def _cards(rows, at):
         with st.container(key="home-stages"):
             prep, field, results = st.columns([1, 1.5, 1])
             with prep:
-                stage_card("prep", "예정 행사", len(upcoming), "개 행사", None, "",
+                stage_card("prep", "예정 행사", len(upcoming), "개 행사", pages["prep"], "준비할 일 보기",
                            summary="가장 가까운 행사까지" if upcoming else "예정된 행사가 없어요",
                            days_until_start=upcoming[0]["d_day"] if upcoming else None,
                            note=upcoming[0]["short_name"] if upcoming else "")
             with field:
                 events = tuple((r["short_name"], f"{r['start_date'][5:]} ~ {r['end_date'][5:]}")
                                for r in ongoing[:3])
-                stage_card("field", "진행 중인 행사", len(ongoing), "개 행사", None, "",
+                stage_card("field", "진행 중인 행사", len(ongoing), "개 행사", pages["field"],
+                           "현장 관리 시작" if ongoing else "현장 관리 화면 보기",
                            summary="" if ongoing else "오늘 진행 중인 행사가 없어요",
                            events=events, extra_events=max(0, len(ongoing) - len(events)))
             with results:
-                stage_card("results", "종료 행사", len(ended), "개 행사", None, "",
+                stage_card("results", "종료 행사", len(ended), "개 행사", pages["results"], "결과 보고서 보기",
                            summary="최근 종료 행사" if ended else "종료된 행사가 없어요",
                            note=ended[0]["short_name"] if ended else "")
         with st.container(key="home-metrics"):
-            for column, code in zip(st.columns(4, gap="small"), ("done", "prog", "warn", "unk"), strict=True):
+            counts, error = _equipment_counts(repo, state, at) if in_range else ({}, None)
+            # No server value matches today's review counts up to the reference time, so they stay empty.
+            metrics = (("done", "건", "field"), ("prog", "건", "field"),
+                       ("warn", "대", "equipment"), ("unk", "대", "equipment"))
+            for column, (code, unit, target) in zip(st.columns(4, gap="small"), metrics, strict=True):
                 with column:
-                    status_card(code, None, "", None)
+                    status_card(code, counts.get(code), unit, pages[target])
+        if error:
+            st.error(f"장비 상태 조회 실패 · {error}")
+            st.button("장비 상태 다시 조회", key="home-equipment-retry", on_click=state.clear)
 
 
 def _festivals(rows, row):
@@ -175,6 +200,8 @@ def render_api_home(repo: ApiRepository, current: Session):
     }
     page = st.navigation(list(pages.values()), position="hidden")
     route = next(key for key, item in pages.items() if item.url_path == page.url_path)
+    if route != "home":
+        current.home.clear()  # Each visit to the home page reads the device status again.
     if route != "accounts":
         current.accounts.clear()  # Personal data and drafts do not outlive the page.
     _sidebar(pages, page, repo, current.user)
@@ -194,13 +221,14 @@ def render_api_home(repo: ApiRepository, current: Session):
     if not rows:
         st.info("조회된 축제가 없습니다.")
         return
-    if not start <= at <= end:
+    in_range = start <= at <= end
+    if not in_range:
         st.warning("선택 시각은 점유 데이터 범위 밖입니다. 축제 일정만 표시합니다.")
         if route != "home":
             return
     # Widgets in the entrypoint keep their values across page switches.
     if route == "home":
-        _cards(rows, at)
+        _cards(rows, at, pages, repo, current.home, in_range=in_range)
     by_id = {r["festival_id"]: r for r in rows}
     ids = list(by_id)
     selected = st.selectbox(f"축제 ({len(rows)}개)", ids, key="api_festival",

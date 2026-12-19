@@ -47,6 +47,7 @@ class DetectionTests(unittest.TestCase):
         if method == "GET":
             return response({
                 "/api/festivals": [EVENT],
+                "/api/admin/devices": [],
                 "/api/admin/festivals/23/kpi": KPI,
                 "/api/admin/festivals/23/zones": [],
                 "/api/admin/festivals/23/shortage": {"total_by_day": [], "lots": []},

@@ -150,6 +150,7 @@ class Session:
     statistics: dict = field(default_factory=dict, repr=False)
     notices: dict = field(default_factory=dict, repr=False)
     accounts: dict = field(default_factory=dict, repr=False)
+    home: dict = field(default_factory=dict, repr=False)
 
 
 class ApiRepository:
