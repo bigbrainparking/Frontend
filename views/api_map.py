@@ -72,19 +72,23 @@ def select_marker(component_key, picker, lots):
         st.session_state[picker] = lot_id
 
 
-def render_workspace(festival, at, lots, *, field=False):
+def render_workspace(festival, at, lots, *, field=False, zones=None, map_failed=False):
     context = f"{'field' if field else 'map'}-{festival['festival_id']}-{at:%Y%m%d%H%M}"
     picker, component_key = f"lot-{context}", f"kakao-{context}"
+    by_zone = {row["lot_id"]: row for row in zones or []}
+    choices = {**by_zone, **{i: lot for i, lot in lots.items() if i not in by_zone}}
     selected = st.session_state.get(picker)
-    if selected not in lots:
-        selected = next(iter(lots), None)
+    if selected not in choices:
+        selected = next(iter(choices), None)
         st.session_state[picker] = selected
     grid = st.container(key="field-grid" if field else "management-map-workspace")
     left, right = grid.columns([1.4 if field else 1.8, 1], gap="small")
     with left, st.container(key="field-map-card" if field else "management-map-canvas", gap=None):
         sdk_key = os.getenv("KAKAO_MAP_JS_KEY", "").strip()
         lon, lat = festival["lon"], festival["lat"]
-        if not sdk_key:
+        if map_failed:
+            st.info("지도를 표시할 수 없습니다.")
+        elif not sdk_key:
             st.warning("KAKAO_MAP_JS_KEY가 설정되지 않았습니다. 목록에서 주차장 정보를 확인할 수 있습니다.")
         elif lon is None or lat is None or not (-180 <= lon <= 180 and -90 <= lat <= 90):
             st.info("행사장 좌표가 없어 지도를 표시할 수 없습니다.")
@@ -96,6 +100,23 @@ def render_workspace(festival, at, lots, *, field=False):
                               name=festival["short_name"], lots=markers, selected=selected),
                     on_lot_change=lambda: select_marker(component_key, picker, lots))
     with right, st.container(key="management-map-detail"):
+        if field and zones == []:
+            st.info("축제 반경 안에 관리 구역이 없습니다.")
+        if field and by_zone:
+            from views.api_zones import priority, zone_detail
+
+            chosen = st.selectbox("주차장 선택", list(choices), key=picker, label_visibility="collapsed",
+                                  format_func=lambda i: f"{choices[i]['name'] or '데이터 없음'} · #{i}")
+            if chosen in by_zone:
+                zone_detail(by_zone[chosen], COLORS[by_zone[chosen]["status"]])
+                if chosen not in lots and not map_failed:
+                    st.caption("이 구역의 지도 마커가 없습니다.")
+            else:
+                st.caption("선택한 주차장의 관리 구역 데이터 없음")
+            priority(zones, picker, chosen, COLORS)
+            return
+        if map_failed:
+            return
         st.html(f'<div class="mgmt-panel-title"><h2>주차장 상세</h2>'
                 f'<p>{escape(festival["short_name"])} · {RADIUS}m 내 {len(lots)}곳</p></div>')
         if lots:

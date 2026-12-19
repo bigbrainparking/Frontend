@@ -48,6 +48,8 @@ class DetectionTests(unittest.TestCase):
             return response({
                 "/api/festivals": [EVENT],
                 "/api/admin/festivals/23/kpi": KPI,
+                "/api/admin/festivals/23/zones": [],
+                "/api/admin/festivals/23/shortage": {"total_by_day": [], "lots": []},
                 "/api/festivals/23/map": geo(PROPS),
                 "/api/admin/violations": self.rows,
                 "/api/admin/violations/73": self.detail,

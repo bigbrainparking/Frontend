@@ -33,6 +33,8 @@ def timers(app):
 class FieldTests(unittest.TestCase):
     def setUp(self):
         self.payloads = {
+            "/api/admin/festivals/23/zones": [],
+            "/api/admin/festivals/23/shortage": {"total_by_day": [], "lots": []},
             "/api/festivals": [EVENT],
             "/api/admin/festivals/23/kpi": dict(KPI, observed_at=AT, disabled_capacity=19,
                 disabled_occupied=15, disabled_free=0, disabled_demand=24, additional_needed=7,
@@ -97,7 +99,7 @@ class FieldTests(unittest.TestCase):
         for fragment in scheduled:
             app._run(fragment_id=fragment)
             self.assertFalse(app.exception)
-        self.assertEqual(len(self.calls), 3)
+        self.assertEqual(len(self.calls), 4)
         selected = "2026-12-24T19:00:00+09:00"
         for path, params in self.calls:
             self.assertEqual(params["radius"], 500)

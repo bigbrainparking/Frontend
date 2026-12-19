@@ -5,9 +5,10 @@ import streamlit as st
 
 from components.icons import icon_image
 from data.api_client import ApiError
-from data.api_repository import RADIUS, VIOLATION_STAGES, Review, timestamp
+from data.api_repository import AUTH, RADIUS, VIOLATION_STAGES, Review, timestamp
 from views.details.api_detection import show_detail
 from views.api_map import lots_for_map, render_workspace
+from views.api_zones import shortage_summary
 
 REFRESH = "10s"
 
@@ -64,6 +65,7 @@ def _map(repo, festival, at):
     current = _session(repo)
     fid = festival["festival_id"]
     notice = st.empty()
+    map_failed = False
     try:
         lots = lots_for_map(repo.festival_map(fid, at, RADIUS), fid)
         _session(repo)
@@ -72,11 +74,49 @@ def _map(repo, festival, at):
         _session(repo)
         if not current.field_map or current.field_map[:2] != (fid, at):
             notice.error(f"지도 조회 실패 · {error}")
-            return
-        notice.warning(f"지도 갱신 실패 · {error} 같은 조건의 마지막 성공 결과를 표시합니다.")
-        lots = current.field_map[2]
+            lots = {}
+            map_failed = True
+        else:
+            notice.warning(f"지도 갱신 실패 · {error} 같은 조건의 마지막 성공 결과를 표시합니다.")
+            lots = current.field_map[2]
+    # One timer keeps marker selection and the server-ranked rows in sync.
+    try:
+        zones = repo.festival_zones(fid, at, RADIUS)
+    except ApiError as error:
+        _session(repo)
+        st.error(f"관리 구역 조회 실패 · {_ops_error(error)}")
+        zones = None
     with st.container(key="management-map-page"):
-        render_workspace(festival, at, lots, field=True)
+        render_workspace(festival, at, lots, field=True, zones=zones, map_failed=map_failed)
+
+
+def _ops_error(error):
+    return {403: "조회 권한이 없습니다.", 404: "축제를 찾을 수 없습니다.",
+            422: "요청 형식을 확인해 주세요.", "invalid": "데이터 형식 오류입니다."}.get(error.code, str(error))
+
+
+def _retry_shortage():
+    current = st.session_state.get(AUTH)
+    if current:
+        current.shortage = None
+
+
+@st.fragment
+def _shortage(repo, fid, radius):
+    current = _session(repo)
+    if current.shortage is None or current.shortage[:2] != (fid, radius):
+        try:
+            data = repo.festival_shortage(fid, radius)
+        except ApiError as error:
+            _session(repo)
+            data = _ops_error(error)
+        current.shortage = (fid, radius, data)
+    result = current.shortage[2]
+    if isinstance(result, str):
+        st.error(f"축제 기간 추가 필요 면수 조회 실패 · {result}")
+        st.button("다시 조회", key="shortage-retry", on_click=_retry_shortage)
+    else:
+        shortage_summary(result)
 
 
 def _record(row):
@@ -139,6 +179,7 @@ def render_field(repo, festival, at):
                    "축제 전체의 추가 필요 면수와 주차장별 부족량의 합은 다를 수 있습니다.")
         _kpis(repo, fid, at)
         _map(repo, festival, at)
+        _shortage(repo, fid, RADIUS)
 
         st.html('<h2 class="field-section-title">오늘 위반 의심 목록</h2>')
         st.caption("행을 선택하면 상세 기록이 열립니다. 미확인 = 미처리 · 확인중 = 검토 진행 중 · 완료 = 정상이용, 계도, 과태료부과, 오탐")

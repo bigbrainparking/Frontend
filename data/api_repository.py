@@ -79,6 +79,7 @@ class Session:
     info: dict | None = None
     field_map: tuple[int, datetime, dict] | None = field(default=None, repr=False)
     review: Review | None = field(default=None, repr=False)
+    shortage: tuple[int, int, dict | str] | None = field(default=None, repr=False)
 
 
 class ApiRepository:
@@ -182,6 +183,54 @@ class ApiRepository:
                 or not isinstance(at, datetime) or at.tzinfo is None):
             raise ApiError(422)
         return {"at": at.astimezone(SEOUL).isoformat(), "radius": radius}
+
+    @staticmethod
+    def _check_lot(row, time_key):
+        fields(row, int, "lot_id")
+        fields(row, str, f"name category {time_key}", nullable=True)
+        fields(row, int, "distance_m disabled_spaces", nullable=True)
+        fields(row, bool, "disabled_estimated", nullable=True)
+        timestamp(row[time_key])
+        for key in ("lat", "lon"):
+            require(key in row and (row[key] is None or number(row[key])))
+
+    def festival_zones(self, festival_id=DEMO_ID, at=DEMO_AT, radius=RADIUS):
+        params = self._params(festival_id, at, radius)
+        if festival_id < 1:
+            raise ApiError(422)
+        rows = self._protected(f"/api/admin/festivals/{festival_id}/zones", params=params)
+        require(isinstance(rows, list))
+        seen = set()
+        for row in rows:
+            self._check_lot(row, "observed_at")
+            fields(row, int, "violations_today unconfirmed in_progress priority devices devices_issue")
+            fields(row, bool, "recent_30min")
+            fields(row, str, "status")
+            fields(row, str, "district", nullable=True)
+            fields(row, int, "disabled_occupied disabled_free disabled_demand additional_needed", nullable=True)
+            require(row["status"] in ("부족", "혼잡", "여유", "정보없음"))
+            require(row["lot_id"] not in seen)
+            seen.add(row["lot_id"])
+        return rows
+
+    def festival_shortage(self, festival_id=DEMO_ID, radius=RADIUS):
+        if type(festival_id) is not int or festival_id < 1 or type(radius) is not int or not 1 <= radius <= 2000:
+            raise ApiError(422)
+        result = self._protected(f"/api/admin/festivals/{festival_id}/shortage", params={"radius": radius})
+        fields(result, list, "total_by_day lots")
+        for row in result["total_by_day"]:
+            fields(row, str, "day")
+            fields(row, int, "peak_hour lots capacity peak_demand additional_needed")
+            try:
+                require(date.fromisoformat(row["day"]).isoformat() == row["day"])
+            except ValueError:
+                raise ApiError("invalid") from None
+            require(0 <= row["peak_hour"] <= 23)
+        for row in result["lots"]:
+            self._check_lot(row, "peak_at")
+            fields(row, int, "additional_needed short_hours")
+            fields(row, int, "peak_demand", nullable=True)
+        return result
 
     def kpi(self, festival_id=DEMO_ID, at=DEMO_AT, radius=RADIUS):
         params = self._params(festival_id, at, radius)
