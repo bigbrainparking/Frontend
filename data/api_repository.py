@@ -82,6 +82,7 @@ class Session:
     review: Review | None = field(default=None, repr=False)
     shortage: tuple[int, int, dict | str] | None = field(default=None, repr=False)
     equipment: dict = field(default_factory=dict, repr=False)
+    preparation: dict = field(default_factory=dict, repr=False)
 
 
 class ApiRepository:
@@ -234,6 +235,63 @@ class ApiRepository:
             require(all(value in ("ok", "warn", "unk", None) for value in row["hourly_statuses"]))
         for key in ("lat", "lon"):
             require(key in row and (row[key] is None or number(row[key])))
+
+    @staticmethod
+    def _check_item(row):
+        fields(row, int, "item_no")
+        require(1 <= row["item_no"] <= 6)
+        fields(row, bool, "checked")
+        fields(row, int, "checked_by", nullable=True)
+        fields(row, str, "checked_at", nullable=True)
+        timestamp(row["checked_at"])
+
+    def checklist(self, festival_id):
+        self._params(festival_id, DEMO_AT, RADIUS)
+        if festival_id < 1:
+            raise ApiError(422)
+        rows = self._protected(f"/api/admin/festivals/{festival_id}/checklist")
+        require(isinstance(rows, list) and len(rows) == 6)
+        for row in rows:
+            self._check_item(row)
+            fields(row, str, "label")
+            fields(row, str, "checked_by_name", nullable=True)
+        require({row["item_no"] for row in rows} == set(range(1, 7)))
+        return rows
+
+    def set_checklist(self, festival_id, item_no, checked):
+        self._params(festival_id, DEMO_AT, RADIUS)
+        if festival_id < 1 or type(item_no) is not int or not 1 <= item_no <= 6 or type(checked) is not bool:
+            raise ApiError(422)
+        current = self.session
+        if not current:
+            raise ApiError(401)
+        if current.user["role"] not in ("admin", "officer"):
+            raise ApiError(403)
+        result = self._protected(f"/api/admin/festivals/{festival_id}/checklist/{item_no}",
+                                 method="PUT", body={"checked": checked})
+        self._check_item(result)
+        require(result["item_no"] == item_no and result["checked"] == checked)
+        return result
+
+    def past_counts(self, festival_id, radius=RADIUS):
+        self._params(festival_id, DEMO_AT, radius)
+        if festival_id < 1:
+            raise ApiError(422)
+        rows = self._protected(f"/api/admin/festivals/{festival_id}/past-counts", params={"radius": radius})
+        require(isinstance(rows, list))
+        for row in rows:
+            fields(row, int, "lot_id past_count")
+            fields(row, str, "name past_start past_end", nullable=True)
+            fields(row, int, "distance_m disabled_spaces", nullable=True)
+            fields(row, bool, "is_dummy")
+            for key in ("past_start", "past_end"):
+                if row[key] is not None:
+                    try:
+                        require(date.fromisoformat(row[key]).isoformat() == row[key])
+                    except ValueError:
+                        raise ApiError("invalid") from None
+        require(len({row["lot_id"] for row in rows}) == len(rows))
+        return rows
 
     def devices(self, festival_id=None, at=DEMO_AT, radius=RADIUS):
         params = self._params(1 if festival_id is None else festival_id, at, radius)
