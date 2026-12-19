@@ -38,7 +38,8 @@ def _sidebar(pages, active_page, repo, user):
             st.rerun()
 
 
-def _header(start, end, route):
+def _header(start, end, route, repo, pages):
+    from views.api_notifications import notification_bell
     default = max(start.date(), min(end.date(), DEMO_AT.date()))
     with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
         code, title = {"home": ("ADM-01", "메인 대시보드"), "field": ("ADM-03", "현장 관리"),
@@ -53,6 +54,7 @@ def _header(start, end, route):
                                     key="api_day")
                 hour = st.radio("한국 표준시", [DEMO_AT.hour, 19], key="api_hour",
                                 format_func=lambda h: f"{h:02}:00" + (" · AI 테스트" if h == 19 else " · 기본"))
+        notification_bell(repo, pages["field"], route == "field")
     return datetime.combine(day, time(hour), tzinfo=SEOUL)
 
 
@@ -146,7 +148,7 @@ def render_api_home(repo: ApiRepository, current: Session):
     if start is None or end is None:
         st.info("점유 데이터 조회 기간이 제공되지 않았습니다.")
         return
-    at = _header(start, end, route)
+    at = _header(start, end, route, repo, pages)
     rows = repo.festivals(at.date())
     if repo.session is None:
         st.rerun()

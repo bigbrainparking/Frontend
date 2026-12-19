@@ -104,7 +104,8 @@ class MapTests(unittest.TestCase):
         os.environ.update(API_BASE_URL=base, KAKAO_MAP_JS_KEY=secrets.token_hex(16))
         app = AppTest.from_file("../app.py", default_timeout=15)
         user = dict(login_id="example", role="officer", must_change_password=False)
-        app.session_state[AUTH] = Session(base, secrets.token_hex(16), monotonic()+600, user, INFO)
+        app.session_state[AUTH] = Session(base, secrets.token_hex(16), monotonic()+600, user, INFO,
+                                          notices={"count": 0, "checked": monotonic()})
         self.http.side_effect = [response([EVENT]), response([EVENT]), response(geo(PROPS))]
         app.run()
         link = next(e.proto for e in app.sidebar if e.type == "page_link" and e.proto.page == "api-map")

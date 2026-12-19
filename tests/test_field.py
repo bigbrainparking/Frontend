@@ -21,7 +21,8 @@ RECORD = dict(violation_id=1, detected_at=AT, lot_id=66, lot_name="양림 주차
 
 def session():
     user = dict(login_id="example", role="viewer", must_change_password=False)
-    return Session(BASE, secrets.token_hex(16), monotonic() + 600, user, INFO)
+    return Session(BASE, secrets.token_hex(16), monotonic() + 600, user, INFO,
+                   notices={"count": 0, "checked": monotonic()})
 
 
 def timers(app):

@@ -121,6 +121,7 @@ class Session:
     preparation: dict = field(default_factory=dict, repr=False)
     results: dict = field(default_factory=dict, repr=False)
     statistics: dict = field(default_factory=dict, repr=False)
+    notices: dict = field(default_factory=dict, repr=False)
 
 
 class ApiRepository:
@@ -579,6 +580,52 @@ class ApiRepository:
         self._check_status(result, violation_id)
         require(result["status"] == status)
         return result
+
+    def unread_count(self):
+        result = self._protected("/api/admin/notifications/unread-count")
+        fields(result, int, "count")
+        require(result["count"] >= 0)
+        return result["count"]
+
+    def notifications(self, unread_only=False, limit=20, offset=0):
+        """Newest first. Shared by every officer, so the read state is shared too."""
+        if (type(unread_only) is not bool or type(limit) is not int or not 1 <= limit <= 200
+                or type(offset) is not int or offset < 0):
+            raise ApiError(422)
+        rows = self._protected("/api/admin/notifications", params={
+            "unreadOnly": "true" if unread_only else "false", "limit": limit, "offset": offset})
+        require(isinstance(rows, list) and len(rows) <= limit)
+        for row in rows:
+            fields(row, int, "notification_id")
+            fields(row, str, "type title created_at")
+            fields(row, str, "body read_at read_by_name", nullable=True)
+            fields(row, bool, "is_read")
+            fields(row, int, "violation_id festival_id lot_id", nullable=True)
+            for key in ("lat", "lon"):
+                require(key in row and (row[key] is None or number(row[key])))
+            timestamp(row["created_at"])
+            timestamp(row["read_at"])
+        require(len({row["notification_id"] for row in rows}) == len(rows))
+        return rows
+
+    def _mark_read(self, path):
+        current = self.session
+        if not current:
+            raise ApiError(401)
+        if current.user["role"] not in ("admin", "officer"):
+            raise ApiError(403)
+        result = self._protected(f"/api/admin/notifications/{path}", method="PATCH")
+        fields(result, int, "updated")
+        require(result["updated"] >= 0)
+        return result["updated"]
+
+    def read_notification(self, notification_id):
+        if type(notification_id) is not int or notification_id < 1:
+            raise ApiError(422)
+        return self._mark_read(f"{notification_id}/read")
+
+    def read_all_notifications(self):
+        return self._mark_read("read-all")
 
     @staticmethod
     def _check_log(row):

@@ -116,7 +116,8 @@ class ApiTests(unittest.TestCase):
     @patch("data.provider.get_repository", side_effect=AssertionError("Mock 조회 금지"))
     def test_no_fallback(self, mock_repo):
         self.payload["user"]["must_change_password"] = False
-        self.http.side_effect = [response(self.payload), response(INFO), requests.Timeout()]
+        self.http.side_effect = [response(self.payload), response(INFO), response({"count": 0}),
+                                 requests.Timeout()]
         app = AppTest.from_file("../app.py", default_timeout=15).run()
         app.text_input[0].input("example")
         app.text_input[1].input(self.secret)
@@ -173,7 +174,7 @@ class ApiTests(unittest.TestCase):
     def test_login_ui(self):
         rows = [dict(FESTIVAL, festival_id=i, name=str(i)) for i in range(1, 24)]
         self.http.side_effect = [response(self.payload), response({"status": "ok"}),
-                                 response(INFO), response(rows)]
+                                 response(INFO), response({"count": 0}), response(rows)]
         app = AppTest.from_file("../app.py", default_timeout=15).run()
         app.text_input[0].input("example")
         app.text_input[1].input(self.secret)
@@ -196,7 +197,8 @@ class ApiTests(unittest.TestCase):
 
     def _home(self, info, *lists):
         self.payload["user"]["must_change_password"] = False
-        self.http.side_effect = [response(self.payload), response(info), *map(response, lists)]
+        self.http.side_effect = [response(self.payload), response(info), response({"count": 0}),
+                                 *map(response, lists)]
         app = AppTest.from_file("../app.py", default_timeout=15).run()
         self.assertFalse(app.sidebar.button)
         self.assertFalse(app.date_input)

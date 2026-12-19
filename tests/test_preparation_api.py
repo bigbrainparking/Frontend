@@ -144,10 +144,10 @@ class PreparationTests(unittest.TestCase):
         for ending in ('zones','past-counts'):
             self.assertEqual(sum(p.endswith('/'+ending) for m,p in self.calls),1)
         self.assertEqual(sum(p.endswith('/checklist') for m,p in self.calls),2)
-        # The existing 5-second local authentication-expiry check remains active.
+        # Only the local expiry check and the header badge may run on a timer.
         for message in app._last_run_msgs:
             if message.HasField('auto_rerun'):
-                self.assertEqual(message.auto_rerun.interval,5)
+                self.assertIn(message.auto_rerun.interval,(5,30))
                 before=len(self.calls)
                 app._run(fragment_id=message.auto_rerun.fragment_id)
                 self.assertEqual(len(self.calls),before)
