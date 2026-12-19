@@ -6,21 +6,36 @@
 
 기본 모드인 `DATA_MODE=mock`에서 ADM-01~08은 `mocks/`의 JSON으로 독립 실행합니다. 체험 중 변경한 내용은 원본 JSON이나 서버에 저장되지 않으며 세션이 종료되면 사라집니다.
 
-### API 모드 (2단계)
+### API 모드 (3단계)
 
 PowerShell에서 아래와 같이 실행합니다. 승인된 HTTPS 서버의 기본 주소를 입력하세요. 환경변수 변경 후에는 앱을 다시 시작합니다.
 
 ```powershell
 $env:DATA_MODE = "api"
 $env:API_BASE_URL = Read-Host "HTTPS API 기본 주소"
-.\.venv\Scripts\python -m streamlit run app.py
+$env:KAKAO_MAP_JS_KEY = [System.Net.NetworkCredential]::new("", (Read-Host "Kakao JavaScript 키" -AsSecureString)).Password
+.\.venv\Scripts\python -m streamlit run app.py --server.headless=true
 ```
 
 HTTP에서는 로그인 입력을 차단합니다. 인증 API가 배포되고 Streamlit 접속 구간과 백엔드 연결이 모두 안전한 환경에서만 실제 계정을 사용하세요. 비밀번호와 JWT는 환경변수나 파일에 넣지 않습니다. 비밀번호 변경 요청은 실제 계정에 반영됩니다.
 
 로그인 후 비밀번호 변경이 필요하면 해당 화면을 먼저 표시합니다. API 홈(ADM-01)은 서버의 점유 데이터 기간을 날짜 선택 범위로 사용하고 기준일별 전체 축제를 예정·진행 중·종료로 집계합니다. 하단에서 축제별 일정과 지역, 시작일 기준 D-day를 확인할 수 있습니다. 미제공 지표는 데이터 없음으로 표시하고 조회 실패 시 로컬 데이터로 전환하지 않습니다.
 
-시연 기본값은 축제 23번, 2026-12-24 18시(한국 시간), 반경 500m입니다. 상단의 시연 기준일 및 시각에서 19시 AI 테스트 프리셋도 선택할 수 있습니다. 축제 목록 API는 날짜만 사용합니다. 시각과 반경을 사용하는 KPI·지도 및 AI 기록 조회는 화면에 연결하지 않았습니다. 나머지 ADM 메뉴는 API 모드에서 비활성화됩니다.
+시연 기본값은 축제 23번, 2026-12-24 18시(한국 시간), 반경 500m입니다. 상단의 시연 기준일 및 시각에서 19시 AI 테스트 프리셋도 선택할 수 있습니다. 사이드바의 관리 지도(ADM-05)에서 행사장과 반경, 주차장을 확인하세요. 마커나 오른쪽 목록에서 주차장을 선택하면 같은 주차장의 상세 정보가 표시됩니다. KPI와 AI 기록 및 나머지 ADM 화면은 아직 연결하지 않았습니다.
+
+### 공개 지도 로컬 미리보기
+
+[카카오 지도 가이드](https://apis.map.kakao.com/web/guide/)에 따라 카카오맵 사용을 활성화하고 JavaScript 키의 SDK 도메인에 `http://127.0.0.1:8502`를 등록하세요. 공무원 앱에서 사용할 때는 해당 앱의 접속 주소도 등록합니다. JavaScript 키는 브라우저가 SDK를 불러올 때 사용하므로 브라우저에서 확인할 수 있습니다. REST API 키나 관리자 키를 사용하지 마세요.
+
+프로젝트 루트에서 아래 명령을 실행하고 브라우저로 `http://127.0.0.1:8502`에 직접 접속합니다. 공개 API 기본 주소에는 서버의 프로토콜, 호스트, 포트까지만 입력합니다.
+
+```powershell
+$env:API_BASE_URL = Read-Host "공개 API 기본 주소"
+$env:KAKAO_MAP_JS_KEY = [System.Net.NetworkCredential]::new("", (Read-Host "Kakao JavaScript 키" -AsSecureString)).Password
+.\.venv\Scripts\python -m streamlit run map_preview.py --server.address=127.0.0.1 --server.port=8502 --server.headless=true
+```
+
+미리보기는 공개 축제 목록과 지도만 조회합니다. 공무원 로그인이나 관리자 기능이 없으며 날짜 선택은 공개 축제 조회용입니다. HTTP로 받은 공개 데이터는 시연에만 사용하세요. 키가 없으면 지도 대신 안내와 주차장 목록이 표시됩니다. SDK 로드에 실패하면 키, 등록 도메인, 네트워크를 확인하고 새로고침하세요. 종료 후 PowerShell을 닫으면 해당 프로세스에 설정한 환경변수도 사라집니다.
 
 기존 화면으로 돌아가려면 `$env:DATA_MODE = "mock"`으로 설정하고 다시 실행하세요. 브라우저와 실서버 없이 테스트하려면 프로젝트 루트에서 `.\.venv\Scripts\python -B -m unittest discover -s tests -v`를 실행하세요.
 

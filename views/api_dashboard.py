@@ -1,4 +1,4 @@
-"""Authenticated ADM-01. Only festival data is available in this phase."""
+"""Authenticated API navigation and ADM-01."""
 from datetime import datetime, time
 from html import escape
 
@@ -15,7 +15,7 @@ def d_day(days: int) -> str:
     return f"D-{days}" if days > 0 else f"D+{-days}"
 
 
-def _sidebar(home, repo, user):
+def _sidebar(pages, active_page, repo, user):
     with st.sidebar:
         with st.container(key="service-brand", gap=None):
             _render_brand()
@@ -24,11 +24,11 @@ def _sidebar(home, repo, user):
                 with st.container(key=f"navigation-{entries[0][0]}"):
                     st.html(f'<p class="dashboard-menu-group">{escape(group)}</p>')
                     for name, _, title, _ in entries:
-                        active = name == "home"
+                        active = name in pages and pages[name].url_path == active_page.url_path
                         suffix = "-selected" if active else ""
                         with st.container(key=f"menu-{name}{suffix}", gap=None):
-                            st.page_link(home, label="홈" if active else title,
-                                         disabled=not active, width="stretch")
+                            st.page_link(pages.get(name, pages["home"]), label="홈" if name == "home" else title,
+                                         disabled=name not in pages, width="stretch")
         with st.container(key="dashboard-sidebar-footer"):
             st.html(f'<p class="dashboard-sidebar-note">{escape(user["login_id"])} · '
                     f'{escape(user["role"])}<br>서버 데이터 · 분석용 기록 포함</p>')
@@ -38,10 +38,11 @@ def _sidebar(home, repo, user):
             st.rerun()
 
 
-def _header(start, end):
+def _header(start, end, is_map):
     default = max(start.date(), min(end.date(), DEMO_AT.date()))
     with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
-        st.html('<div class="dashboard-page-title"><span>ADM-01</span><strong>메인 대시보드</strong></div>')
+        code, title = ("ADM-05", "관리 지도") if is_map else ("ADM-01", "메인 대시보드")
+        st.html(f'<div class="dashboard-page-title"><span>{code}</span><strong>{title}</strong></div>')
         st.html('<span class="dashboard-demo-tag">서버 데이터 · 실시간 아님</span>')
         with st.container(key="dashboard-date-control", width="content", gap=None):
             with st.popover("시연 기준일 및 시각"):
@@ -84,13 +85,7 @@ def _cards(rows, at):
                     status_card(code, None, "", None)
 
 
-def _festivals(rows):
-    by_id = {r["festival_id"]: r for r in rows}
-    ids = list(by_id)
-    selected = st.selectbox(f"축제 ({len(rows)}개)", ids, key="api_festival",
-                            index=ids.index(DEMO_ID) if DEMO_ID in ids else 0,
-                            format_func=lambda i: f"{by_id[i]['name']} · #{i}")
-    row = by_id[selected]
+def _festivals(rows, row):
     st.text(f"{row['district'] or '지역 정보 없음'} · {row['venue'] or '장소 정보 없음'} · "
             f"{row['start_date']} ~ {row['end_date']} · {row['status']} · {d_day(row['d_day'])}")
     with st.expander("전체 축제 일정"):
@@ -102,26 +97,45 @@ def _festivals(rows):
 
 def render_api_home(repo: ApiRepository, current: Session):
     def dashboard():
-        _sidebar(home, repo, current.user)
-        if current.info is None:
-            current.info = repo.data_info()
-        start, end = (timestamp(current.info[k]) for k in ("occupancy_from", "occupancy_to"))
-        if start is None or end is None:
-            st.info("점유 데이터 조회 기간이 제공되지 않았습니다.")
-            return
-        at = _header(start, end)
-        rows = repo.festivals(at.date())
-        if repo.session is None:
-            st.rerun()
-        if not rows:
-            st.info("조회된 축제가 없습니다.")
-            return
-        if not start <= at <= end:
-            st.warning("선택 시각은 점유 데이터 범위 밖입니다. 축제 일정만 표시합니다.")
-        _cards(rows, at)
-        _festivals(rows)
+        _festivals(rows, festival)
+
+    def management():
+        from views.api_map import render_map
+        render_map(repo, festival, at)
 
     st.html(STYLE_PATH)
     st.html(SHELL_ICONS)
-    home = st.Page(dashboard, title="홈 대시보드", default=True)
-    st.navigation([home], position="hidden").run()
+    pages = {
+        "home": st.Page(dashboard, title="홈 대시보드", default=True),
+        "map": st.Page(management, title="관리 지도", url_path="api-map"),
+    }
+    page = st.navigation(list(pages.values()), position="hidden")
+    is_map = page.url_path == "api-map"
+    _sidebar(pages, page, repo, current.user)
+    if current.info is None:
+        current.info = repo.data_info()
+    start, end = (timestamp(current.info[k]) for k in ("occupancy_from", "occupancy_to"))
+    if start is None or end is None:
+        st.info("점유 데이터 조회 기간이 제공되지 않았습니다.")
+        return
+    at = _header(start, end, is_map)
+    rows = repo.festivals(at.date())
+    if repo.session is None:
+        st.rerun()
+    if not rows:
+        st.info("조회된 축제가 없습니다.")
+        return
+    if not start <= at <= end:
+        st.warning("선택 시각은 점유 데이터 범위 밖입니다. 축제 일정만 표시합니다.")
+        if is_map:
+            return
+    # Widgets in the entrypoint keep their values across page switches.
+    if not is_map:
+        _cards(rows, at)
+    by_id = {r["festival_id"]: r for r in rows}
+    ids = list(by_id)
+    selected = st.selectbox(f"축제 ({len(rows)}개)", ids, key="api_festival",
+                            index=ids.index(DEMO_ID) if DEMO_ID in ids else 0,
+                            format_func=lambda i: f"{by_id[i]['short_name']} · #{i}")
+    festival = by_id[selected]
+    page.run()
