@@ -4,6 +4,8 @@
 
 ## 구현 범위와 데이터 저장
 
+배포 방법은 [docs/DEPLOY.md](docs/DEPLOY.md) 참고.
+
 기본 모드인 `DATA_MODE=mock`에서 ADM-01~08은 `mocks/`의 JSON으로 독립 실행합니다. 체험 중 변경한 내용은 원본 JSON이나 서버에 저장되지 않으며 세션이 종료되면 사라집니다.
 
 ### API 모드 (6단계)
