@@ -5,6 +5,7 @@ from math import isfinite
 from secrets import token_hex
 from time import monotonic
 from zoneinfo import ZoneInfo
+from urllib.parse import quote
 
 from data.api_client import ApiClient, ApiError
 
@@ -80,6 +81,7 @@ class Session:
     field_map: tuple[int, datetime, dict] | None = field(default=None, repr=False)
     review: Review | None = field(default=None, repr=False)
     shortage: tuple[int, int, dict | str] | None = field(default=None, repr=False)
+    equipment: dict = field(default_factory=dict, repr=False)
 
 
 class ApiRepository:
@@ -212,6 +214,48 @@ class ApiRepository:
             require(row["lot_id"] not in seen)
             seen.add(row["lot_id"])
         return rows
+
+    @staticmethod
+    def _device_check(row):
+        fields(row, str, "device_id")
+        require(1 <= len(row["device_id"]) <= 50)
+        fields(row, str, "device_type installed_on memo lot_name district status last_received_at", nullable=True)
+        fields(row, int, "lot_id distance_m", nullable=True)
+        fields(row, bool, "is_real")
+        require(row["status"] in ("ok", "warn", "unk", None))
+        timestamp(row["last_received_at"])
+        if row["installed_on"] is not None:
+            try:
+                require(date.fromisoformat(row["installed_on"]).isoformat() == row["installed_on"])
+            except ValueError:
+                raise ApiError("invalid") from None
+        fields(row, list, "hourly_statuses", nullable=True)
+        if row["hourly_statuses"] is not None:
+            require(all(value in ("ok", "warn", "unk", None) for value in row["hourly_statuses"]))
+        for key in ("lat", "lon"):
+            require(key in row and (row[key] is None or number(row[key])))
+
+    def devices(self, festival_id=None, at=DEMO_AT, radius=RADIUS):
+        params = self._params(1 if festival_id is None else festival_id, at, radius)
+        if festival_id is not None:
+            if festival_id < 1:
+                raise ApiError(422)
+            params["festivalId"] = festival_id
+        rows = self._protected("/api/admin/devices", params=params)
+        require(isinstance(rows, list))
+        for row in rows:
+            self._device_check(row)
+        require(len({row["device_id"] for row in rows}) == len(rows))
+        return rows
+
+    def device(self, device_id, at=DEMO_AT):
+        if not isinstance(device_id, str) or not 1 <= len(device_id) <= 50:
+            raise ApiError(422)
+        params = {"at": self._params(1, at, RADIUS)["at"]}
+        row = self._protected("/api/admin/devices/" + quote(device_id, safe=""), params=params)
+        self._device_check(row)
+        require(row["device_id"] == device_id)
+        return row
 
     def festival_shortage(self, festival_id=DEMO_ID, radius=RADIUS):
         if type(festival_id) is not int or festival_id < 1 or type(radius) is not int or not 1 <= radius <= 2000:

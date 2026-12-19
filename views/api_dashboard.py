@@ -42,7 +42,7 @@ def _header(start, end, route):
     default = max(start.date(), min(end.date(), DEMO_AT.date()))
     with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
         code, title = {"home": ("ADM-01", "메인 대시보드"), "field": ("ADM-03", "현장 관리"),
-                       "map": ("ADM-05", "관리 지도")}[route]
+                       "map": ("ADM-05", "관리 지도"), "equipment": ("ADM-07", "장비 현황")}[route]
         st.html(f'<div class="dashboard-page-title"><span>{code}</span><strong>{title}</strong></div>')
         st.html('<span class="dashboard-demo-tag">서버 데이터 · 실시간 아님</span>')
         with st.container(key="dashboard-date-control", width="content", gap=None):
@@ -108,12 +108,17 @@ def render_api_home(repo: ApiRepository, current: Session):
         from views.api_field import render_field
         render_field(repo, festival, at)
 
+    def equipment():
+        from views.api_equipment import render_equipment
+        render_equipment(repo, festival["festival_id"], at)
+
     st.html(STYLE_PATH)
     st.html(SHELL_ICONS)
     pages = {
         "home": st.Page(dashboard, title="홈 대시보드", default=True),
         "field": st.Page(field, title="현장 관리", url_path="api-field"),
         "map": st.Page(management, title="관리 지도", url_path="api-map"),
+        "equipment": st.Page(equipment, title="장비 현황", url_path="api-equipment"),
     }
     page = st.navigation(list(pages.values()), position="hidden")
     route = next(key for key, item in pages.items() if item.url_path == page.url_path)
