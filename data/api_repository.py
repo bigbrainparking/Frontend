@@ -1,6 +1,6 @@
 """API-only contract. Never synthesize unavailable ADM records."""
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from math import isfinite
 from secrets import token_hex
 from time import monotonic
@@ -18,6 +18,8 @@ VIOLATION_STAGES = {
     "미처리": "미확인", "확인중": "확인중", "정상이용": "완료",
     "계도": "완료", "과태료부과": "완료", "오탐": "완료",
 }
+
+DISTRICTS = ("동구", "서구", "남구", "북구", "광산구")
 
 
 def require(condition):
@@ -63,6 +65,21 @@ def iso_day(value):
         raise ApiError("invalid") from None
 
 
+def date_range(start, end):
+    """Query parameters for an inclusive range; rejects bad input before any request."""
+    if type(start) is not date or type(end) is not date:
+        raise ApiError(422)
+    if start > end:
+        raise ApiError(400)
+    return {"from": start.isoformat(), "to": end.isoformat()}
+
+
+def every_day(rows, start, end):
+    """The response must hold each day of the range exactly once."""
+    expected = {(start + timedelta(days=i)).isoformat() for i in range((end - start).days + 1)}
+    require(len(rows) == len(expected) and {row["day"] for row in rows} == expected)
+
+
 def number(value):
     return type(value) in (float, int) and isfinite(value)
 
@@ -103,6 +120,7 @@ class Session:
     equipment: dict = field(default_factory=dict, repr=False)
     preparation: dict = field(default_factory=dict, repr=False)
     results: dict = field(default_factory=dict, repr=False)
+    statistics: dict = field(default_factory=dict, repr=False)
 
 
 class ApiRepository:
@@ -380,6 +398,40 @@ class ApiRepository:
             require(all(type(count) is int and count >= 0
                         for count in (*counts, *row["hourly_counts"], *row["zone_counts"].values())))
         require(len({row["day"] for row in rows}) == len(rows))
+        if start and end:
+            every_day(rows, start, end)
+        return rows
+
+    def kpi_daily(self, start, end, festival_id=None, radius=RADIUS):
+        params = date_range(start, end)
+        self._params(1 if festival_id is None else festival_id, DEMO_AT, radius)
+        params["radius"] = radius
+        if festival_id is not None:
+            if festival_id < 1:
+                raise ApiError(422)
+            params["festivalId"] = festival_id
+        rows = self._protected("/api/admin/kpi/daily", params=params)
+        require(isinstance(rows, list))
+        names = ("violations no_sign sign_misuse obstruction unhandled in_progress "
+                 "normal_use warned fined false_alarm")
+        for row in rows:
+            fields(row, int, names)
+            require(all(row[key] >= 0 for key in names.split()))
+            iso_day(row.get("day"))
+            for key in ("handled_rate", "avg_duration_min"):
+                require(key in row and (row[key] is None or number(row[key])))
+        every_day(rows, start, end)
+        return rows
+
+    def district_totals(self, start, end):
+        rows = self._protected("/api/admin/stats/districts", params=date_range(start, end))
+        require(isinstance(rows, list) and len(rows) == len(DISTRICTS))
+        names = "total unreviewed in_progress completed"
+        for row in rows:
+            fields(row, str, "district")
+            fields(row, int, names)
+            require(all(row[key] >= 0 for key in names.split()))
+        require({row["district"] for row in rows} == set(DISTRICTS))
         return rows
 
     def phases(self, festival_id, radius=RADIUS):

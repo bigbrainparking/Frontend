@@ -2769,6 +2769,16 @@ ul.device-history {
     right: 0;
     transform: none;
 }
+/* API 모드: 위반 유형 패널이 추가되어도 두 행을 유지합니다. */
+@media (min-width: 1121px) {
+    .st-key-statistics-page .stats-grid-api { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .st-key-statistics-page .stats-grid-api .stats-hour { grid-column: span 2; }
+}
+.st-key-statistics-page .stats-dense .stats-col:nth-child(even) span { visibility: hidden; }
+.st-key-statistics-page .stats-scroll { max-height: 240px; overflow: hidden auto; }
+.st-key-statistics-page .stats-grid .stats-scroll [role="img"]:is(:hover, :focus-visible)::after { display: none; }
+.st-key-statistics-page .stats-row.stats-selected { border-radius: 8px; background: #e4efff; box-shadow: 0 0 0 4px #e4efff; }
+.st-key-statistics-page .stats-selected span { color: #1746aa; font-weight: 800; }
 @media (max-width: 1120px) {
     .st-key-statistics-page .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .st-key-statistics-page .stats-hour { grid-column: span 2; }

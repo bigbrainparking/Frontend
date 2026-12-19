@@ -43,7 +43,8 @@ def _header(start, end, route):
     with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
         code, title = {"home": ("ADM-01", "메인 대시보드"), "field": ("ADM-03", "현장 관리"),
                        "map": ("ADM-05", "관리 지도"), "equipment": ("ADM-07", "장비 현황"),
-                       "prep": ("ADM-02", "사전 준비"), "results": ("ADM-06", "운영 결과")}[route]
+                       "prep": ("ADM-02", "사전 준비"), "results": ("ADM-06", "운영 결과"),
+                       "stats": ("ADM-08", "전체 통계")}[route]
         st.html(f'<div class="dashboard-page-title"><span>{code}</span><strong>{title}</strong></div>')
         st.html('<span class="dashboard-demo-tag">서버 데이터 · 실시간 아님</span>')
         with st.container(key="dashboard-date-control", width="content", gap=None):
@@ -121,6 +122,10 @@ def render_api_home(repo: ApiRepository, current: Session):
         from views.api_results import render_results
         render_results(repo, rows, at.date())
 
+    def statistics():
+        from views.api_statistics import render_statistics
+        render_statistics(repo, rows, at.date(), start.date())
+
     st.html(STYLE_PATH)
     st.html(SHELL_ICONS)
     pages = {
@@ -130,6 +135,7 @@ def render_api_home(repo: ApiRepository, current: Session):
         "map": st.Page(management, title="관리 지도", url_path="api-map"),
         "results": st.Page(results, title="운영 결과", url_path="api-results"),
         "equipment": st.Page(equipment, title="장비 현황", url_path="api-equipment"),
+        "stats": st.Page(statistics, title="전체 통계", url_path="api-statistics"),
     }
     page = st.navigation(list(pages.values()), position="hidden")
     route = next(key for key, item in pages.items() if item.url_path == page.url_path)
