@@ -235,7 +235,7 @@
 }
 
 /* API 모드 알림 */
-.st-key-dashboard-top > [data-testid="stLayoutWrapper"]:has(> .st-key-notice-bell) {
+.st-key-dashboard-top > [data-testid="stLayoutWrapper"]:has(.st-key-notice-bell) {
     width: max-content;
     flex: 0 0 auto;
 }
