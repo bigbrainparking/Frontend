@@ -3,6 +3,7 @@ import json
 import os
 import secrets
 import unittest
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 import requests
@@ -17,7 +18,7 @@ from test_field import BASE, session
 from test_map import EVENT, html
 from views.api_accounts import PASSWORD_RULE, SELF_LIMIT, TAB_KEY, TABS, UNCERTAIN, _submit_reset
 
-USERS, ORGS, LOGS = ("/api/admin/" + name for name in ("users", "orgs", "login-logs"))
+USERS, ORGS, LOGS, ACTIVITIES = ("/api/admin/" + name for name in ("users", "orgs", "login-logs", "activity-logs"))
 
 
 def user(number, login_id, role="officer", **values):
@@ -31,6 +32,11 @@ def log(number, result, **values):
                      ip="192.0.2.1"), **values)
 
 
+def activity(action, **values):
+    return dict(dict(at=AT, user_id=2, login_id="officer1", employee_no=None, action=action, target_type=None,
+                     target_id=None, ip="192.0.2.1", detail=None), **values)
+
+
 @patch.dict(os.environ, DATA_MODE="api", API_BASE_URL=BASE, KAKAO_MAP_JS_KEY="")
 class AccountTests(unittest.TestCase):
     def setUp(self):
@@ -41,6 +47,16 @@ class AccountTests(unittest.TestCase):
                      dict(org_id=8, name="다른 기관", district=None, users=0)]
         self.logs = [log(i, result) for i, result in
                      enumerate(("ok", "wrong_password", "no_user", "locked", "inactive"), 1)]
+        self.activities = [
+            activity("로그인"), activity("로그인 실패", user_id=None, login_id="ghost", detail={"result": "no_user"}),
+            activity("위반 목록 조회"), activity("위반 상세 조회", target_type="violation", target_id="31"),
+            activity("증거 파일 열람", target_type="media", target_id="ai/20261224/a.jpg", employee_no="E-1"),
+            activity("위반 처리: 계도", target_type="violation", target_id="31"),
+            activity("권한 변경", user_id=1, login_id="example", target_type="user", target_id="3",
+                     detail={"role": ["officer", "viewer"], "phone": "바뀜"}),
+            activity("계정 삭제", user_id=None, login_id=None, target_type="user", target_id="99",
+                     detail={"login_id": "gone", "role": "viewer"}),
+            activity("계정 비활성화", target_type="user", target_id="98", detail={"is_active": [True, False]})]
         self.calls = []
         self.failure = {}
         self.secret = secrets.token_hex(12)
@@ -61,6 +77,7 @@ class AccountTests(unittest.TestCase):
             return response({"detail": "서버 내부 문구"}, failure)
         if method == "GET":
             return response({USERS: self.users, ORGS: self.orgs, LOGS: self.logs,
+                             ACTIVITIES: self.activities,
                              "/api/festivals": [EVENT], "/api/admin/devices": []}[path])
         if path == USERS:
             self.users.append(user(9, kwargs["json"]["login_id"]))
@@ -228,7 +245,9 @@ class AccountTests(unittest.TestCase):
         bad += [lambda: repo.create_user(*good, role="root"), lambda: repo.update_user(0, {"name": "이름"}),
                 lambda: repo.reset_password(2, "short"), lambda: repo.reset_password(True, self.secret),
                 lambda: repo.create_org(" "), lambda: repo.create_org("a" * 101), lambda: repo.create_org("기관", ""),
-                lambda: repo.login_logs(0), lambda: repo.login_logs(limit=0), lambda: repo.login_logs(limit=1001)]
+                lambda: repo.login_logs(0), lambda: repo.login_logs(limit=0), lambda: repo.login_logs(limit=1001),
+                lambda: repo.activity_logs(0), lambda: repo.activity_logs(days=0),
+                lambda: repo.activity_logs(limit=1001)]
         for number, call in enumerate(bad):
             with self.subTest(number=number), self.assertRaises(ApiError) as error:
                 call()
@@ -245,7 +264,9 @@ class AccountTests(unittest.TestCase):
                                        [dict(row, last_login_at="어제")], [dict(row, user_id="1")], {})),
                 ("orgs", repo.orgs, ([org, org], [dict(org, users=None)], [dict(org, name=None)])),
                 ("logs", repo.login_logs, ([entry, entry], [dict(entry, result="other")],
-                                           [dict(entry, logged_at=None)], [dict(entry, ip=1)]))):
+                                           [dict(entry, logged_at=None)], [dict(entry, ip=1)])),
+                ("activities", repo.activity_logs, ([activity(None)], [activity("로그인", at="어제")],
+                                                    [activity("로그인", detail="x")], {}))):
             for payload in rows:
                 setattr(self, name, payload)
                 with self.subTest(name=name, payload=payload), self.assertRaises(ApiError) as error:
@@ -554,6 +575,39 @@ class AccountTests(unittest.TestCase):
         self.assertIn("로그인 기록 조회 실패", self.alerts(app))
         app.run()
         self.assertEqual(len(self.calls), 4)
+
+    def test_activity_logs(self):
+        app = self.open()
+        self.calls.clear()
+        self.tab(app, "활동 기록")
+        (method, path, params), = self.calls
+        self.assertEqual((method, path, params["limit"], set(params)), ("GET", ACTIVITIES, 200, {"from", "limit"}))
+        since = datetime.now(timezone.utc) - datetime.fromisoformat(params["from"])
+        self.assertAlmostEqual(since.total_seconds(), 7 * 86400, delta=60)
+        table = app.dataframe[0].value
+        self.assertEqual(list(table.columns), ["시각 (KST)", "아이디", "사번", "종류", "활동", "대상", "내용"])
+        self.assertEqual(list(table["종류"]), ["로그인", "로그인", "조회", "조회", "조회", "위반 처리", *["계정 변경"] * 3])
+        self.assertEqual(list(table["대상"]), ["-", "-", "-", "위반 #31", "증거 파일 a.jpg", "위반 #31", "계정 viewer1",
+                                             "계정 gone", "계정 #98"])
+        self.assertEqual(list(table["내용"]), ["-", "없는 아이디", *["-"] * 4,
+                                             "권한 담당 공무원 → 조회 전용 · 전화번호 바뀜",
+                                             "권한 조회 전용 · 아이디 gone", "-"])
+        self.assertEqual(table["아이디"][7], "알 수 없음")
+        # The address is the dashboard server, not the user's PC, so it must not be shown.
+        self.assertNotIn(b"192.0.2.1", b"".join(m.SerializeToString() for m in app._last_run_msgs))
+        app.selectbox(key="accounts-activity-kind").set_value("조회").run()
+        self.assertEqual(len(app.dataframe[0].value), 3)
+        self.assertEqual(len(self.calls), 1)  # The kind filter works on the rows already loaded.
+        app.selectbox(key="accounts-activity-user").set_value(2).run()
+        app.selectbox(key="accounts-activity-days").set_value(30).run()
+        self.assertEqual([call[2].get("userId") for call in self.calls], [None, 2, 2])
+        self.failure["GET", ACTIVITIES] = 500
+        self.click(app, "다시 조회")
+        self.assertIn("활동 기록 조회 실패", self.alerts(app))
+        self.failure.clear()
+        self.activities = []
+        self.click(app, "다시 조회")
+        self.assertIn("활동 기록이 없습니다", self.alerts(app))
 
 
 if __name__ == "__main__":

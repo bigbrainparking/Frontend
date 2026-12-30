@@ -13,13 +13,17 @@ from data.api_client import ApiError
 from data.api_repository import AUTH, DISTRICTS, ROLES, timestamp, valid_login_id, valid_password
 from views.api_field import _session
 
-TABS = ("계정", "계정 만들기", "기관", "로그인 기록")
+TABS = ("계정", "계정 만들기", "기관", "로그인 기록", "활동 기록")
 TAB_KEY = "accounts-tabs"
 ROLE_LABELS = {"admin": "관리자", "officer": "담당 공무원", "viewer": "조회 전용"}
 STATUSES = ("사용 중", "비활성", "잠김")
 PILLS = {"사용 중": "ok", "비활성": "unk", "잠김": "warn"}
 RESULTS = {"ok": "성공", "wrong_password": "비밀번호 틀림", "no_user": "없는 아이디",
            "locked": "잠김", "inactive": "비활성"}
+PERIODS = {1: "최근 24시간", 7: "최근 7일", 30: "최근 30일"}
+ACTIVITY_KINDS = ("로그인", "조회", "위반 처리", "계정 변경")
+DETAIL_LABELS = {"role": "권한", "is_active": "사용 여부", "org_id": "소속 기관", "login_id": "아이디",
+                 "name": "이름", "email": "이메일", "phone": "전화번호", "password": "비밀번호"}
 ADMIN_ONLY = "관리자만 볼 수 있습니다."
 SELF_LIMIT = "자기 계정은 비활성화하거나 권한을 낮출 수 없습니다."
 UNCERTAIN = "처리 여부를 확인할 수 없습니다. 목록을 다시 조회해 확인해 주세요."
@@ -492,6 +496,91 @@ def _login_logs(repo, state):
         subset=["결과"]), hide_index=True, width="stretch")
 
 
+# ---------- 활동 기록 ----------
+def _activity_kind(action):
+    if action.startswith("로그인"):
+        return "로그인"
+    if action.startswith("위반 처리"):
+        return "위반 처리"
+    return "조회" if action.endswith(("조회", "열람", "내려받기")) else "계정 변경"
+
+
+def _activity_target(row, names):
+    kind, target = row["target_type"], row["target_id"]
+    if target is None:
+        return "-"
+    if kind == "violation":
+        return f"위반 #{target}"
+    if kind == "media":
+        return "증거 파일 " + target.rsplit("/", 1)[-1]
+    if kind == "user":
+        detail = row["detail"] or {}
+        known = names.get(int(target)) if target.isdecimal() else None
+        login_id = known or detail.get("login_id")  # A deleted account keeps its ID in the record.
+        return f"계정 {login_id}" if isinstance(login_id, str) else f"계정 #{target}"
+    return target
+
+
+def _activity_detail(row):
+    """Only known keys are shown. Values stay limited to roles and login IDs."""
+    detail = row["detail"] or {}
+    if "result" in detail:
+        return RESULTS.get(detail["result"], "실패")
+    parts = []
+    for key, label in DETAIL_LABELS.items():
+        value = detail.get(key)
+        if value is None:
+            continue
+        if key == "role":
+            value = [ROLE_LABELS.get(item, str(item)) for item in (value if isinstance(value, list) else [value])]
+        if key in ("role", "login_id"):
+            parts.append(f"{label} " + (" → ".join(map(str, value)) if isinstance(value, list) else str(value)))
+        elif key != "is_active":  # The action already says enabled or disabled.
+            parts.append(f"{label} 바뀜")
+    return " · ".join(parts) or "-"
+
+
+def _activity_logs(repo, state):
+    users, error = _rows(repo, state, "users", repo.users)
+    names = {row["user_id"]: row["login_id"] for row in users or ()}
+    if error:
+        st.warning(f"계정 목록 조회 실패 · {error} 전체 기록만 조회할 수 있습니다.")
+    who, period, kind, count = st.columns([2, 1, 1, 1])
+    user_id = who.selectbox("사용자", [None, *names], format_func=lambda value: names.get(value, "전체"),
+                            key="accounts-activity-user")
+    days = period.selectbox("기간", list(PERIODS), index=1, format_func=PERIODS.get, key="accounts-activity-days")
+    kind = kind.selectbox("종류", ["전체", *ACTIVITY_KINDS], key="accounts-activity-kind")
+    limit = count.selectbox("건수", [100, 200, 500, 1000], index=1, key="accounts-activity-limit")
+    st.button("다시 조회", key="accounts-activity-reload", on_click=_reload,
+              args=("activities", "users") if error else ("activities",))
+    if state.get("activity_query") != (user_id, days, limit):
+        state.pop("activities", None)
+        state["activity_query"] = (user_id, days, limit)
+    rows, error = _rows(repo, state, "activities", lambda: repo.activity_logs(user_id, days, limit))
+    if error:
+        st.error(f"활동 기록 조회 실패 · {error}")
+        return
+    if not rows:
+        st.info("이 기간의 활동 기록이 없습니다.")
+        return
+    shown = [row for row in rows if kind in ("전체", _activity_kind(row["action"]))]
+    text = f"최신순 {len(rows):,}건 중 {len(shown):,}건 · 같은 조회를 10분 안에 반복하면 한 번만 기록됩니다."
+    if len(rows) == limit:
+        text += " 더 오래된 기록이 있을 수 있으니 건수를 늘려 확인해 주세요."
+    st.caption(text)
+    if not shown:
+        st.info("조건에 맞는 활동 기록이 없습니다.")
+        return
+    table = pd.DataFrame([{
+        "시각 (KST)": timestamp(row["at"]).strftime("%Y-%m-%d %H:%M:%S"),
+        "아이디": row["login_id"] or "알 수 없음", "사번": row["employee_no"] or "-",
+        "종류": _activity_kind(row["action"]), "활동": row["action"],
+        "대상": _activity_target(row, names), "내용": _activity_detail(row)} for row in shown])
+    st.dataframe(table.style.map(
+        lambda value: "background-color:#fdebed;color:#a81524;font-weight:700" if value == "로그인 실패" else "",
+        subset=["활동"]), hide_index=True, width="stretch")
+
+
 def render_accounts(repo):
     current = _session(repo)
     if current.user["role"] != "admin":
@@ -499,7 +588,8 @@ def render_accounts(repo):
         return
     state = current.accounts
     draw = {"계정": (_accounts, "detail"), "계정 만들기": (_create, "create"),
-            "기관": (_organizations, "org"), "로그인 기록": (_login_logs, None)}
+            "기관": (_organizations, "org"), "로그인 기록": (_login_logs, None),
+            "활동 기록": (_activity_logs, None)}
     with st.container(key="accounts-page"):
         st.html('<div class="accounts-title"><h1>계정 관리</h1>'
                 '<p>저장하면 연결된 서버의 계정이 바로 바뀝니다. 목록은 자동으로 갱신되지 않습니다.</p></div>')

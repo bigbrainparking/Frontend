@@ -786,3 +786,22 @@ class ApiRepository:
             timestamp(row["logged_at"])
         require(len({row["log_id"] for row in rows}) == len(rows))
         return rows
+
+    def activity_logs(self, user_id=None, days=30, limit=200):
+        """Logins, views, violation handling and account changes, newest first."""
+        self._admin()
+        if type(limit) is not int or not 1 <= limit <= 1000 or type(days) is not int or days < 1:
+            raise ApiError(422)
+        params = {"from": (datetime.now(SEOUL) - timedelta(days=days)).isoformat(timespec="seconds"), "limit": limit}
+        if user_id is not None:
+            self._positive(user_id)
+            params["userId"] = user_id
+        rows = self._protected("/api/admin/activity-logs", params=params)
+        require(isinstance(rows, list) and len(rows) <= limit)
+        for row in rows:
+            fields(row, str, "at action")
+            fields(row, int, "user_id", nullable=True)
+            fields(row, str, "login_id employee_no target_type target_id", nullable=True)
+            fields(row, dict, "detail", nullable=True)
+            timestamp(row["at"])
+        return rows
