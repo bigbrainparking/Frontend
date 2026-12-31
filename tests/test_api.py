@@ -219,7 +219,8 @@ class ApiTests(unittest.TestCase):
         updated = [dict(rows[1], status="진행중", d_day=0), dict(rows[0], d_day=-27), rows[2]]
         app = self._home(INFO, rows, [], rows, [], updated, [])
         html = "".join(h.value for h in app.get("html"))
-        for value in ("ADM-01", "dashboard-brand", "18:00 KST", "500m", "D-4", "가을"):
+        self.assertNotIn("<span>ADM-", html)
+        for value in ("<strong>메인 대시보드</strong>", "dashboard-brand", "18:00 KST", "500m", "D-4", "가을"):
             self.assertIn(value, html)
         self.assertEqual(html.count("· 데이터 없음"), 4)
         self.assertIn("남구 · 양림오거리", app.text[0].value)
@@ -259,6 +260,10 @@ class ApiTests(unittest.TestCase):
         self.http.assert_not_called()
 
 
+MOCK_TITLES = {1: "메인 대시보드", 2: "사전 준비", 3: "현장 관리", 5: "관리 지도", 6: "운영 결과", 7: "장비 현황",
+               8: "전체 통계"}
+
+
 class MockRegression(unittest.TestCase):
     @patch.dict(os.environ, DATA_MODE="mock")
     @patch("requests.Session.request")
@@ -274,7 +279,15 @@ class MockRegression(unittest.TestCase):
                 else:
                     if index > 1:
                         app.switch_page(f"views/{page}.py").run()
-                    self.assertTrue(any(f"ADM-{index:02}" in h.value for h in app.get("html")))
+                    page_html = "".join(h.value for h in app.get("html"))
+                    self.assertIn(f'<div class="dashboard-page-title"><strong>{MOCK_TITLES[index]}</strong></div>',
+                                  page_html)
+                    for text in ("<span>ADM-", "실시간 아님", "dashboard-demo-tag", "시연용 프로토타입",
+                                 "dashboard-sidebar-note"):
+                        self.assertNotIn(text, page_html)
+                    labels = [m.delta.add_block.popover.label for m in app._last_run_msgs
+                              if m.delta.add_block.popover.label]
+                    self.assertTrue(any(label.startswith("시연 기준일") for label in labels))
                 self.assertFalse(app.exception)
                 self.assertFalse(app.error)
         http.assert_not_called()

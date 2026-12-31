@@ -188,7 +188,9 @@ class AccountTests(unittest.TestCase):
         app = self.open()
         links = [e.proto.label for e in app.sidebar if e.type == "page_link"]
         self.assertEqual((len(links), links[-1]), (8, "계정 관리"))
-        self.assertIn("<span>ADMIN</span><strong>계정 관리</strong>", html(app))
+        self.assertIn('<div class="dashboard-page-title"><strong>계정 관리</strong></div>', html(app))
+        self.assertNotIn("<span>ADMIN</span>", html(app))
+        self.assertNotIn("실시간 아님", html(app))
         self.assertEqual(self.gets(), [USERS, ORGS])
         app.run()
         self.assertEqual(len(self.calls), 2)  # Cached until a save or an explicit retry.

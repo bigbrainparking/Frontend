@@ -96,7 +96,8 @@ class ResultsTests(unittest.TestCase):
             app = self.open(role)
             self.assertEqual([b.key for b in app.button if (b.key or "").startswith("results-open")],
                              ["results-open-12", "results-open-11"])
-            self.assertIn("<span>ADM-06</span><strong>운영 결과</strong>", html(app))
+            self.assertIn('<div class="dashboard-page-title"><strong>운영 결과</strong></div>', html(app))
+            self.assertNotIn("<span>ADM-06</span>", html(app))
             self.assertIn("10<small>건", html(app))
             self.assertIn("처리율 50%", html(app))
             self.assertIn("열람 표시는 이 브라우저 세션에만 저장됩니다", [c.value for c in app.caption])

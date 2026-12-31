@@ -1,10 +1,12 @@
 """Header notifications. Every HTTP response is simulated."""
 import os
 import unittest
+from contextlib import ExitStack
 from unittest.mock import patch
 
 import requests
 from streamlit.proto.WidgetStates_pb2 import WidgetStates
+from streamlit.testing.v1 import AppTest
 
 import test_detection
 from data.api_client import ApiError
@@ -23,6 +25,18 @@ def notice(number, **values):
     return dict(dict(notification_id=number, type="violation", title=f"알림 {number}", body="AI 감지", created_at=AT,
                      is_read=False, read_at=None, read_by_name=None, violation_id=73, festival_id=None, lot_id=66,
                      lat=35.123456, lon=126.654321), **values)
+
+
+TITLES = {"": "메인 대시보드", "api-preparation": "사전 준비", "api-field": "현장 관리", "api-map": "관리 지도",
+          "api-results": "운영 결과", "api-equipment": "장비 현황", "api-statistics": "전체 통계",
+          "api-accounts": "계정 관리"}
+HIDDEN = ("<span>ADM-", "<span>ADMIN</span>", "실시간 아님", "dashboard-demo-tag", "dashboard-sidebar-note",
+          "시연용 프로토타입")
+# Page bodies are not under test here; only the shared header and sidebar are drawn.
+BODIES = ("views.api_dashboard._cards", "views.api_dashboard._festivals", "views.api_map.render_map",
+          "views.api_field.render_field", "views.api_equipment.render_equipment",
+          "views.api_preparation.render_preparation", "views.api_results.render_results",
+          "views.api_statistics.render_statistics", "views.api_accounts.render_accounts")
 
 
 @patch.dict(os.environ, DATA_MODE="api", API_BASE_URL=BASE, KAKAO_MAP_JS_KEY="")
@@ -322,7 +336,7 @@ class NotificationTests(test_detection.DetectionTests):
                 self.toggle(app)
                 self.requests.clear()
                 self.click(app, "위반 상세 열기")
-            self.assertIn("<span>ADM-03</span>", html(app))
+            self.assertIn("<strong>현장 관리</strong>", html(app))
             self.assertIn("탐지 ID · 73", html(app))
             self.assertFalse(self.popover(app).open)
             self.assertEqual(app.session_state[AUTH].review.violation_id, 73)
@@ -382,6 +396,35 @@ class NotificationTests(test_detection.DetectionTests):
                 call()
             self.assertEqual(error.exception.code, "insecure")
         self.assertFalse(self.requests)
+
+    def test_header_and_sidebar_on_every_page(self):
+        app = AppTest.from_file("../app.py", default_timeout=15)
+        app.session_state[AUTH] = current = session()
+        current.user["role"] = "admin"
+        with ExitStack() as stack:
+            for target in BODIES:
+                stack.enter_context(patch(target))
+            app.run()
+            links = {e.proto.page: e.proto.page_script_hash for e in app.sidebar if e.type == "page_link"}
+            self.assertEqual(set(links), set(TITLES))
+            for route, title in TITLES.items():
+                with self.subTest(route=route):
+                    app._page_hash = links[route]
+                    app.run()
+                    self.assertFalse(app.exception)
+                    page = html(app)
+                    self.assertIn(f'<div class="dashboard-page-title"><strong>{title}</strong></div>', page)
+                    for text in HIDDEN:
+                        self.assertNotIn(text, page)
+                    sidebar = "".join(e.value for e in app.sidebar.get("html"))
+                    self.assertNotIn("분석용 기록 포함", sidebar)
+                    self.assertNotIn("example · admin", sidebar)
+                    self.assertEqual([b.label for b in app.sidebar.button], ["로그아웃"])
+                    labels = [m.delta.add_block.popover.label for m in app._last_run_msgs
+                              if m.delta.add_block.popover.label]
+                    self.assertIn("알림", labels)
+                    if route != "api-accounts":  # The account page has never had a date control.
+                        self.assertIn("시연 기준일 및 시각", labels)
 
 
 def load_tests(loader, tests, pattern):

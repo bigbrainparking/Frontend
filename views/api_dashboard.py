@@ -46,25 +46,20 @@ def _sidebar(pages, active_page, repo, user):
                     suffix = "-selected" if pages["accounts"].url_path == active_page.url_path else ""
                     with st.container(key=f"menu-accounts{suffix}", gap=None):
                         st.page_link(pages["accounts"], label="계정 관리", width="stretch")
+        # The footer keeps the logout button at the bottom of the sidebar.
         with st.container(key="dashboard-sidebar-footer"):
-            st.html(f'<p class="dashboard-sidebar-note">{escape(user["login_id"])} · '
-                    f'{escape(user["role"])}<br>서버 데이터 · 분석용 기록 포함</p>')
-        # The footer is hidden on compact sidebars.
-        if st.button("로그아웃", width="stretch"):
-            repo.logout()
-            st.rerun()
+            if st.button("로그아웃", width="stretch"):
+                repo.logout()
+                st.rerun()
 
 
 def _header(start, end, route, repo, pages):
     from views.api_notifications import notification_bell
     default = max(start.date(), min(end.date(), DEMO_AT.date()))
     with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
-        code, title = {"home": ("ADM-01", "메인 대시보드"), "field": ("ADM-03", "현장 관리"),
-                       "map": ("ADM-05", "관리 지도"), "equipment": ("ADM-07", "장비 현황"),
-                       "prep": ("ADM-02", "사전 준비"), "results": ("ADM-06", "운영 결과"),
-                       "stats": ("ADM-08", "전체 통계")}[route]
-        st.html(f'<div class="dashboard-page-title"><span>{code}</span><strong>{title}</strong></div>')
-        st.html('<span class="dashboard-demo-tag">서버 데이터 · 실시간 아님</span>')
+        title = {"home": "메인 대시보드", "field": "현장 관리", "map": "관리 지도", "equipment": "장비 현황",
+                 "prep": "사전 준비", "results": "운영 결과", "stats": "전체 통계"}[route]
+        st.html(f'<div class="dashboard-page-title"><strong>{title}</strong></div>')
         with st.container(key="dashboard-date-control", width="content", gap=None):
             with st.popover("시연 기준일 및 시각"):
                 day = st.date_input("시연 기준일", default, min_value=start.date(), max_value=end.date(),
@@ -87,8 +82,7 @@ def _accounts(page, repo, current, field_page):
     from views.api_notifications import notification_bell
     _keep(*SHARED_KEYS)
     with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
-        st.html('<div class="dashboard-page-title"><span>ADMIN</span><strong>계정 관리</strong></div>')
-        st.html('<span class="dashboard-demo-tag">서버 데이터 · 실시간 아님</span>')
+        st.html('<div class="dashboard-page-title"><strong>계정 관리</strong></div>')
         if current.user["role"] == "admin":
             notification_bell(repo, field_page, False)
     page.run()

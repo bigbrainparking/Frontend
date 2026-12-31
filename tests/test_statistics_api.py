@@ -109,7 +109,8 @@ class StatisticsTests(unittest.TestCase):
     def test_periods(self):
         for role in ("admin", "officer", "viewer"):
             app = self.open(role)
-        self.assertIn("<span>ADM-08</span><strong>전체 통계</strong>", html(app))
+        self.assertIn('<div class="dashboard-page-title"><strong>전체 통계</strong></div>', html(app))
+        self.assertNotIn("<span>ADM-08</span>", html(app))
         self.calls.clear()
         app = self.open()
         self.pick(app, "period", "12w")

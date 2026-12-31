@@ -75,7 +75,8 @@ class FieldTests(unittest.TestCase):
     def test_kpi_and_list(self):
         app = self.open_field()
         self.assertFalse(app.error)
-        for label in ("ADM-03", "전체 장애인면 19면", "사용 중 15면", "수요 24면", "미처리 2건",
+        self.assertNotIn("<span>ADM-", html(app))
+        for label in ("<strong>현장 관리</strong>", "전체 장애인면 19면", "사용 중 15면", "수요 24면", "미처리 2건",
                       ">7<small>면", ">0<small>면", ">12<small>건"):
             self.assertIn(label, html(app))
         self.assertTrue(any("18:00:00 KST" in x.value for x in app.caption))
