@@ -8,7 +8,7 @@ from pathlib import Path
 import streamlit as st
 from streamlit.navigation.page import StreamlitPage
 
-from components.icons import icon_image, icon_url
+from components.icons import icon_url
 from data.repository import Repository
 from data.report_session import read_report_ids
 from data.review_session import list_reviewed_detections
@@ -33,11 +33,6 @@ MENU_GROUPS = {
         ("equipment", "equipment", "장비 현황", "sensors"),
         ("stats", "statistics", "전체 통계", "bar_chart"),
     ),
-}
-
-PAGE_IDS = {
-    "home": "ADM-01", "prep": "ADM-02", "field": "ADM-03", "map": "ADM-05",
-    "results": "ADM-06", "equipment": "ADM-07", "stats": "ADM-08",
 }
 
 MENU_ART = {
@@ -125,7 +120,7 @@ def render_layout(repository: Repository, home: Callable[[], None]) -> None:
     scenario = repository.get_scenario()
     current_key = next(key for group in groups.values() for key, page in group if page.url_path == current.url_path)
     title = "메인 대시보드" if current_key == "home" else current.title
-    render_demo_header(scenario, PAGE_IDS[current_key], title)
+    render_demo_header(scenario, title)
     current.run()
 
     counts = _menu_counts(repository, st.session_state[DEMO_DATE_KEY])
@@ -138,28 +133,19 @@ def render_layout(repository: Repository, home: Callable[[], None]) -> None:
                     st.html(f'<p class="dashboard-menu-group">{escape(group_name)}</p>')
                     for name, page in links:
                         _render_menu_item(name, page, name == current_key, counts.get(name))
-        with st.container(key="dashboard-sidebar-footer", gap=None):
-            st.html(
-                '<p class="dashboard-sidebar-note"><strong>시연용 프로토타입</strong><br>'
-                '모든 수치·지도·이미지는 더미데이터이며 실제 운영 정보가 아닙니다.</p>'
-            )
 
 
 def _select_demo_date(value: date) -> None:
     st.session_state[DEMO_DATE_KEY] = value
 
 
-def render_demo_header(scenario: Scenario, page_id: str, title: str) -> None:
+def render_demo_header(scenario: Scenario, title: str) -> None:
     default = date.fromisoformat(scenario["default_date"])
     selected = st.session_state.get(DEMO_DATE_KEY, default)
     date_label = f"{selected.month}월 {selected.day}일 ({WEEKDAYS[selected.weekday()]})"
 
     with st.container(key="dashboard-top", horizontal=True, vertical_alignment="center", gap="small"):
-        st.html(f'<div class="dashboard-page-title"><span>{page_id}</span><strong>{escape(title)}</strong></div>')
-        st.html(
-            f'<span class="dashboard-demo-tag">{icon_image("info", 14, "#5E4300")}'
-            '시연용 데이터 · 실시간 아님</span>'
-        )
+        st.html(f'<div class="dashboard-page-title"><strong>{escape(title)}</strong></div>')
         with st.container(key="dashboard-date-control", width="content", gap=None):
             with st.popover(
                 f"시연 기준일  **{date_label}**"

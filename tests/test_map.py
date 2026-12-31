@@ -115,7 +115,8 @@ class MapTests(unittest.TestCase):
         app.run()
         self.assertFalse(app.exception)
         self.assertFalse(app.error)
-        self.assertIn("<span>ADM-05</span>", html(app))
+        self.assertIn("<strong>관리 지도</strong>", html(app))
+        self.assertNotIn("<span>ADM-", html(app))
         self.assertIn("양림 주차장", html(app))
         self.assertEqual(self.http.call_count, 4)
         app.session_state[AUTH].expires = 0
